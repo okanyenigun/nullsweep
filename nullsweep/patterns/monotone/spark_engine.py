@@ -1,4 +1,3 @@
-import itertools
 import pandas as pd
 from typing import Tuple, Union
 from .base import ADataFramePatternDetector
@@ -71,9 +70,11 @@ class SparkDFPatternDetector(ADataFramePatternDetector):
 
         # Find columns with any missing values
         cols_with_na = []
+        missing_counts = {}
         for column in self.df.columns:
-            has_missing = missing_df.filter(col(column) == True).count() > 0
-            if has_missing:
+            missing_count = missing_df.filter(col(column) == True).count()
+            missing_counts[column] = missing_count
+            if missing_count > 0:
                 cols_with_na.append(column)
 
         if not cols_with_na:
@@ -82,23 +83,38 @@ class SparkDFPatternDetector(ADataFramePatternDetector):
         # Create monotone matrix
         monotone_matrix = pd.DataFrame(
             False, index=cols_with_na, columns=cols_with_na)
+        implications = {}
 
-        # Check monotonicity for each pair of columns
-        for col1, col2 in itertools.permutations(cols_with_na, 2):
-            # Condition: wherever col2 is missing, col1 must also be missing
-            # This means: col2_missing OR NOT col1_missing should always be true
-            condition_df = missing_df.select(
-                (col(col2) | (~col(col1))).alias("condition")
-            )
+        # Check whether each ordered pair satisfies col1 missing -> col2 missing.
+        for col1 in cols_with_na:
+            for col2 in cols_with_na:
+                if col1 == col2:
+                    continue
 
-            # Check if condition is true for all rows
-            false_count = condition_df.filter(
-                col("condition") == False).count()
-            is_monotone = (false_count == 0)
+                condition_df = missing_df.select(
+                    (col(col2) | (~col(col1))).alias("condition")
+                )
 
-            if is_monotone:
-                monotone_matrix.loc[col1, col2] = True
+                false_count = condition_df.filter(
+                    col("condition") == False).count()
+                is_monotone = (false_count == 0)
+                implications[(col1, col2)] = is_monotone
 
-        # Check if any monotone pattern exists
-        has_monotone = monotone_matrix.values.any()
+                if is_monotone:
+                    monotone_matrix.loc[col1, col2] = True
+
+        if len(cols_with_na) < 2:
+            return False, monotone_matrix
+
+        ordered_columns = sorted(
+            cols_with_na,
+            key=lambda column: (missing_counts[column], cols_with_na.index(column)),
+        )
+
+        # A dataset-level monotone pattern requires one nested ordering across
+        # all incomplete columns, not just one compatible pair.
+        has_monotone = all(
+            implications.get((ordered_columns[i], ordered_columns[i + 1]), False)
+            for i in range(len(ordered_columns) - 1)
+        )
         return has_monotone, monotone_matrix
