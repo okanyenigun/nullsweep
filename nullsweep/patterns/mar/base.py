@@ -1,6 +1,5 @@
 import pandas as pd
 import statsmodels.api as sm
-from statsmodels.discrete.discrete_model import L1BinaryResultsWrapper
 from abc import ABC, abstractmethod
 from typing import Dict, Tuple, Any
 from ...config import DataType
@@ -8,7 +7,8 @@ from ...config import DataType
 
 class MarTypeLogisticDetector(ABC):
     """
-    A class to detect Missing At Random (MAR) patterns using logistic regression.
+    A class to screen for evidence consistent with Missing At Random (MAR)
+    patterns using logistic regression.
     
     Attributes:
         df (DataType): The DataFrame containing the data.
@@ -23,21 +23,24 @@ class MarTypeLogisticDetector(ABC):
         self._mappings = {}
         self.p_value_threshold = p_value_threshold
         self.pseudo_r_squared_threshold = pseudo_r_squared_threshold
+        self._candidate_test_count = 1
 
     @abstractmethod
     def detect_pattern(self) -> Tuple[bool, Dict[str, bool]]:
         """
-        Detects if the missing data pattern in the specified feature is MAR.
+        Detects whether observed predictors provide evidence consistent with
+        a MAR mechanism for the specified feature.
         
         Returns:
-            Tuple[bool, Dict[str, bool]]: A tuple containing a boolean indicating if any MAR pattern is detected
-                                           and a dictionary with candidate features and their MAR status.
+            Tuple[bool, Dict[str, bool]]: A tuple containing a boolean indicating
+                whether any MAR evidence is detected and a dictionary with
+                candidate features and their evidence status.
         """
         pass
 
     def _check_candidate(self, missing_encoded_values: Any, candidate: str) -> None:
         """
-        Checks if the candidate feature indicates an MAR pattern and updates the mappings.
+        Checks if the candidate feature provides MAR evidence and updates the mappings.
         
         Args:
             missing_encoded_values (Any): A series indicating missing values in the target feature.
@@ -45,6 +48,11 @@ class MarTypeLogisticDetector(ABC):
         """
         pass
 
+    def _set_candidate_test_count(self, count: int) -> None:
+        self._candidate_test_count = max(1, count)
+
+    def _effective_p_value_threshold(self) -> float:
+        return self.p_value_threshold / self._candidate_test_count
 
     def _clean_data(self, missing_encoded_values: Any, candidate: str) -> Tuple[Any, DataType]:
         """
@@ -59,7 +67,7 @@ class MarTypeLogisticDetector(ABC):
         """
         pass
 
-    def _fit_logistic(self, cleaned_target_values: pd.Series, df_candidate: str) -> L1BinaryResultsWrapper:
+    def _fit_logistic(self, cleaned_target_values: pd.Series, df_candidate: str) -> Any:
         """
         Fits a logistic regression model to the cleaned data.
         
@@ -68,63 +76,63 @@ class MarTypeLogisticDetector(ABC):
             df_candidate (pd.DataFrame): The cleaned candidate DataFrame.
         
         Returns:
-            L1BinaryResultsWrapper: The fitted logistic regression model results.
+            Any: The fitted logistic regression model results.
         """
         try:
             logit_model = sm.Logit(cleaned_target_values, df_candidate)
-            result = logit_model.fit_regularized(method='l1', alpha=1.0, disp=False)
+            result = logit_model.fit(disp=False)
             return result
         except Exception as e:
             raise ValueError(f"Logistic regression model fitting failed. Ensure the data is appropriate for logistic regression. Error details: {e}")
     
-    def _evaluate_mar(self, model_result: L1BinaryResultsWrapper, candidate: str) -> bool:
+    def _evaluate_mar(self, model_result: Any, candidate: str) -> bool:
         """
-        Evaluates if the model results indicate an MAR pattern for the candidate feature.
+        Evaluates if the model results provide MAR evidence for the candidate feature.
         
         Args:
-            model_result (L1BinaryResultsWrapper): The results of the fitted logistic regression model.
+            model_result (Any): The results of the fitted logistic regression model.
             candidate (str): The candidate feature being evaluated.
         
         Returns:
-            bool: True if MAR pattern is detected, False otherwise.
+            bool: True if MAR evidence is detected, False otherwise.
         """
         return (self._is_predictor_significant(model_result, candidate) and 
                 self._is_model_fit_significant(model_result) and 
                 self._is_lrt_significant(model_result))
 
-    def _is_predictor_significant(self, model_result: L1BinaryResultsWrapper, candidate: str) -> bool:
+    def _is_predictor_significant(self, model_result: Any, candidate: str) -> bool:
         """
         Checks if the predictor's p-value is significant.
         
         Args:
-            model_result (L1BinaryResultsWrapper): The results of the fitted logistic regression model.
+            model_result (Any): The results of the fitted logistic regression model.
             candidate (str): The candidate feature being evaluated.
         
         Returns:
             bool: True if the predictor is significant, False otherwise.
         """
-        return model_result.pvalues[candidate] < self.p_value_threshold
+        return model_result.pvalues[candidate] < self._effective_p_value_threshold()
     
-    def _is_model_fit_significant(self, model_result: L1BinaryResultsWrapper) -> bool:
+    def _is_model_fit_significant(self, model_result: Any) -> bool:
         """
         Checks if the model's pseudo R-squared is significant.
         
         Args:
-            model_result (L1BinaryResultsWrapper): The results of the fitted logistic regression model.
+            model_result (Any): The results of the fitted logistic regression model.
         
         Returns:
             bool: True if the model fit is significant, False otherwise.
         """
         return model_result.prsquared > self.pseudo_r_squared_threshold
     
-    def _is_lrt_significant(self, model_result: L1BinaryResultsWrapper) -> bool:
+    def _is_lrt_significant(self, model_result: Any) -> bool:
         """
         Checks if the model's log-likelihood ratio test (LRT) is significant.
         
         Args:
-            model_result (L1BinaryResultsWrapper): The results of the fitted logistic regression model.
+            model_result (Any): The results of the fitted logistic regression model.
         
         Returns:
             bool: True if the LRT is significant, False otherwise.
         """
-        return model_result.llr_pvalue < self.p_value_threshold
+        return model_result.llr_pvalue < self._effective_p_value_threshold()

@@ -1,68 +1,90 @@
-import pytest
 import pandas as pd
-from unittest.mock import patch, MagicMock
-from unittest.mock import MagicMock
-from nullsweep.patterns.mtype.mar_based import MarBasedDetection
-from nullsweep.patterns.mtype.mar_based import MARLogisticRegression
-from nullsweep.utils.dummies import Dummy
+import pytest
+from unittest.mock import MagicMock, patch
+
+from nullsweep.patterns.mtype.mar_based import (
+    MAR_EVIDENCE,
+    UNDETERMINED,
+    MarBasedDetection,
+)
+
 
 @pytest.fixture
 def dataframes():
-    # Define various dataframes for testing
-    df_missing_mar = Dummy.get_mar_df()
-    df_missing_mcar = pd.DataFrame({
-        'A': [None, 2, 3, None],
-        'B': [1, None, None, 4]
-    })
-    df_no_missing = pd.DataFrame({
-        'A': [1, 2, 3, 4],
-        'B': [5, 6, 7, 8]
-    })
-    df_empty = pd.DataFrame()
-
     return {
-        'df_missing_mar': df_missing_mar,
-        'df_missing_mcar': df_missing_mcar,
-        'df_no_missing': df_no_missing,
-        'df_empty': df_empty
+        "df_missing": pd.DataFrame({
+            "A": [1, None, 3, None],
+            "B": [10, 20, 30, 40],
+        }),
+        "df_no_missing": pd.DataFrame({
+            "A": [1, 2, 3, 4],
+            "B": [10, 20, 30, 40],
+        }),
+        "df_empty": pd.DataFrame(),
     }
 
+
 @pytest.fixture
-def mock_logistic_regression():
-    with patch('nullsweep.patterns.mtype.mar_based.MARLogisticRegression', autospec=True) as MockLogisticRegression:
-        instance = MockLogisticRegression.return_value
-        instance.detect_pattern = MagicMock(return_value=(True, {"info": "MAR pattern detected"}))
-        yield MockLogisticRegression
+def mock_detector_class():
+    with patch("nullsweep.patterns.mtype.mar_based.import_optional_class") as importer:
+        detector_instance = MagicMock()
+        detector_class = MagicMock(return_value=detector_instance)
+        importer.return_value = detector_class
+        yield detector_instance, detector_class, importer
 
-def test_decide_logistic_mar_pattern(dataframes, mock_logistic_regression):
-    mock_logistic_regression.return_value.detect_pattern.return_value = (True, {"info": "MAR pattern detected"})
-    detector = MarBasedDetection()
-    pattern, data = detector.decide("logistic", dataframes['df_missing_mar'], 'A')
-    assert pattern == "MAR"
-    assert data == {"info": "MAR pattern detected"}
 
-def test_decide_logistic_mcar_pattern(dataframes, mock_logistic_regression):
-    mock_logistic_regression.return_value.detect_pattern.return_value = (False, {"info": "MCAR pattern detected"})
+def test_decide_logistic_mar_evidence(dataframes, mock_detector_class):
+    detector_instance, detector_class, importer = mock_detector_class
+    detector_instance.detect_pattern.return_value = (True, {"B": True})
+
     detector = MarBasedDetection()
-    pattern, data = detector.decide("logistic", dataframes['df_missing_mcar'], 'A')
-    assert pattern == "MCAR"
-    assert data == {"info": "MCAR pattern detected"}
+    pattern, data = detector.decide("logistic", dataframes["df_missing"], "A")
+
+    assert pattern == MAR_EVIDENCE
+    assert data == {"B": True}
+    importer.assert_called_once_with(
+        "nullsweep.patterns.mar.pandas_lr",
+        "MarLRPandas",
+        "stats",
+        "MAR detection",
+    )
+    detector_class.assert_called_once_with(dataframes["df_missing"], "A")
+
+
+def test_decide_logistic_undetermined_when_no_evidence(dataframes, mock_detector_class):
+    detector_instance, _, _ = mock_detector_class
+    detector_instance.detect_pattern.return_value = (False, {"B": False})
+
+    detector = MarBasedDetection()
+    pattern, data = detector.decide("logistic", dataframes["df_missing"], "A")
+
+    assert pattern == UNDETERMINED
+    assert data == {"B": False}
+
 
 def test_decide_unsupported_method(dataframes):
     detector = MarBasedDetection()
-    with pytest.raises(ValueError, match="Unsupported method 'unsupported'. Supported methods are: \['logistic'\]"):
-        detector.decide("unsupported", dataframes['df_missing_mar'], 'A')
+    with pytest.raises(ValueError, match="Unsupported method 'unsupported'. Supported methods are: \\['logistic'\\]"):
+        detector.decide("unsupported", dataframes["df_missing"], "A")
 
-def test_decide_no_missing_data(dataframes, mock_logistic_regression):
-    mock_logistic_regression.return_value.detect_pattern.return_value = (False, {"info": "No missing data"})
-    detector = MarBasedDetection()
-    pattern, data = detector.decide("logistic", dataframes['df_no_missing'], 'A')
-    assert pattern == "MCAR"
-    assert data == {"info": "No missing data"}
 
-def test_decide_empty_dataframe(dataframes, mock_logistic_regression):
-    mock_logistic_regression.return_value.detect_pattern.return_value = (False, {"info": "Empty DataFrame"})
+def test_decide_no_missing_data_is_not_reported_as_mcar(dataframes, mock_detector_class):
+    detector_instance, _, _ = mock_detector_class
+    detector_instance.detect_pattern.return_value = (False, {"B": False})
+
     detector = MarBasedDetection()
-    pattern, data = detector.decide("logistic", dataframes['df_empty'], 'A')
-    assert pattern == "MCAR"
-    assert data == {"info": "Empty DataFrame"}
+    pattern, data = detector.decide("logistic", dataframes["df_no_missing"], "A")
+
+    assert pattern == UNDETERMINED
+    assert data == {"B": False}
+
+
+def test_decide_empty_dataframe_is_not_reported_as_mcar(dataframes, mock_detector_class):
+    detector_instance, _, _ = mock_detector_class
+    detector_instance.detect_pattern.return_value = (False, {})
+
+    detector = MarBasedDetection()
+    pattern, data = detector.decide("logistic", dataframes["df_empty"], "A")
+
+    assert pattern == UNDETERMINED
+    assert data == {}

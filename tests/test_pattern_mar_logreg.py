@@ -1,13 +1,15 @@
 import pytest
 import pandas as pd
 from unittest.mock import patch, MagicMock
-from statsmodels.discrete.discrete_model import L1BinaryResultsWrapper
-from nullsweep.patterns.mar.logistic_regression import MARLogisticRegression
+
+pytest.importorskip("statsmodels")
+
+from nullsweep.patterns.mar.pandas_lr import MarLRPandas
 
 # Test Initialization
 def test_initialization_defaults():
     df = pd.DataFrame()
-    mar_lr = MARLogisticRegression(df, 'feature')
+    mar_lr = MarLRPandas(df, 'feature')
     
     assert mar_lr.df is df
     assert mar_lr.feature == 'feature'
@@ -16,7 +18,7 @@ def test_initialization_defaults():
 
 def test_initialization_custom_values():
     df = pd.DataFrame()
-    mar_lr = MARLogisticRegression(df, 'feature', p_value_threshold=0.01, pseudo_r_squared_threshold=0.1)
+    mar_lr = MarLRPandas(df, 'feature', p_value_threshold=0.01, pseudo_r_squared_threshold=0.1)
     
     assert mar_lr.df is df
     assert mar_lr.feature == 'feature'
@@ -31,7 +33,7 @@ def test_detect_pattern_all_numeric_features():
         'candidate2': [1, 0, 1, 0, 1]
     }
     df = pd.DataFrame(data)
-    mar_lr = MARLogisticRegression(df, 'feature')
+    mar_lr = MarLRPandas(df, 'feature')
 
     with patch.object(mar_lr, '_check_candidate', side_effect=lambda missing, candidate: mar_lr._mappings.update({candidate: False})):
         mar, mappings = mar_lr.detect_pattern()
@@ -46,7 +48,7 @@ def test_detect_pattern_with_non_numeric_features():
         'candidate2': ['a', 'b', 'c', 'd', 'e']
     }
     df = pd.DataFrame(data)
-    mar_lr = MARLogisticRegression(df, 'feature')
+    mar_lr = MarLRPandas(df, 'feature')
 
     with patch.object(mar_lr, '_check_candidate', side_effect=lambda missing, candidate: mar_lr._mappings.update({candidate: False})):
         mar, mappings = mar_lr.detect_pattern()
@@ -60,7 +62,7 @@ def test_detect_pattern_no_missing_values():
         'candidate1': [10, 20, 30, 40, 50]
     }
     df = pd.DataFrame(data)
-    mar_lr = MARLogisticRegression(df, 'feature')
+    mar_lr = MarLRPandas(df, 'feature')
 
     mar, mappings = mar_lr.detect_pattern()
 
@@ -73,7 +75,7 @@ def test_detect_pattern_all_missing_values():
         'candidate1': [10, 20, 30, 40, 50]
     }
     df = pd.DataFrame(data)
-    mar_lr = MARLogisticRegression(df, 'feature')
+    mar_lr = MarLRPandas(df, 'feature')
 
     mar, mappings = mar_lr.detect_pattern()
 
@@ -86,7 +88,7 @@ def test_detect_pattern_some_missing_values():
         'candidate1': [10, None, 30, None, 50]
     }
     df = pd.DataFrame(data)
-    mar_lr = MARLogisticRegression(df, 'feature')
+    mar_lr = MarLRPandas(df, 'feature')
 
     with patch.object(mar_lr, '_check_candidate', side_effect=lambda missing, candidate: mar_lr._mappings.update({candidate: False})):
         mar, mappings = mar_lr.detect_pattern()
@@ -101,7 +103,7 @@ def test_check_candidate_numeric_feature():
         'candidate': [10, 20, 30, 40, 50]
     }
     df = pd.DataFrame(data)
-    mar_lr = MARLogisticRegression(df, 'feature')
+    mar_lr = MarLRPandas(df, 'feature')
 
     missing_encoded_values = df['feature'].isna().astype(int)
 
@@ -118,7 +120,7 @@ def test_check_candidate_non_numeric_feature():
         'candidate': ['a', 'b', 'c', 'd', 'e']
     }
     df = pd.DataFrame(data)
-    mar_lr = MARLogisticRegression(df, 'feature')
+    mar_lr = MarLRPandas(df, 'feature')
 
     missing_encoded_values = df['feature'].isna().astype(int)
 
@@ -132,7 +134,7 @@ def test_check_candidate_all_missing():
         'candidate': [None, None, None, None, None]
     }
     df = pd.DataFrame(data)
-    mar_lr = MARLogisticRegression(df, 'feature')
+    mar_lr = MarLRPandas(df, 'feature')
 
     missing_encoded_values = df['feature'].isna().astype(int)
 
@@ -146,7 +148,7 @@ def test_check_candidate_no_missing():
         'candidate': [10, 20, 30, 40, 50]
     }
     df = pd.DataFrame(data)
-    mar_lr = MARLogisticRegression(df, 'feature')
+    mar_lr = MarLRPandas(df, 'feature')
 
     missing_encoded_values = df['feature'].isna().astype(int)
 
@@ -163,13 +165,13 @@ def test_fit_logistic_success():
         'candidate': [10, 20, 30, 40, 50]
     }
     df = pd.DataFrame(data)
-    mar_lr = MARLogisticRegression(df, 'feature')
+    mar_lr = MarLRPandas(df, 'feature')
 
     missing_encoded_values = df['feature'].isna().astype(int)
     cleaned_target_values, df_candidate = mar_lr._clean_data(missing_encoded_values, 'candidate')
 
-    mock_result = MagicMock(spec=L1BinaryResultsWrapper)
-    with patch('statsmodels.api.Logit.fit_regularized', return_value=mock_result):
+    mock_result = MagicMock()
+    with patch('statsmodels.discrete.discrete_model.Logit.fit', return_value=mock_result):
         result = mar_lr._fit_logistic(cleaned_target_values, df_candidate)
     
     assert result is mock_result
@@ -180,20 +182,20 @@ def test_fit_logistic_failure():
         'candidate': [10, 20, 30, 40, 50]
     }
     df = pd.DataFrame(data)
-    mar_lr = MARLogisticRegression(df, 'feature')
+    mar_lr = MarLRPandas(df, 'feature')
 
     missing_encoded_values = df['feature'].isna().astype(int)
     cleaned_target_values, df_candidate = mar_lr._clean_data(missing_encoded_values, 'candidate')
 
-    with patch('statsmodels.api.Logit.fit_regularized', side_effect=Exception("Logit error")):
+    with patch('statsmodels.discrete.discrete_model.Logit.fit', side_effect=Exception("Logit error")):
         with pytest.raises(ValueError, match="Logistic regression model fitting failed. Ensure the data is appropriate for logistic regression. Error details: Logit error"):
             mar_lr._fit_logistic(cleaned_target_values, df_candidate)
 
 def test_evaluate_mar_true():
     df = pd.DataFrame({'feature': [1, None, 3, None, 5]})
-    mar_lr = MARLogisticRegression(df, 'feature')
+    mar_lr = MarLRPandas(df, 'feature')
 
-    mock_result = MagicMock(spec=L1BinaryResultsWrapper)
+    mock_result = MagicMock()
     mock_result.pvalues = {'candidate': 0.01}
     mock_result.prsquared = 0.3
     mock_result.llr_pvalue = 0.01
@@ -202,9 +204,9 @@ def test_evaluate_mar_true():
 
 def test_evaluate_mar_false():
     df = pd.DataFrame({'feature': [1, None, 3, None, 5]})
-    mar_lr = MARLogisticRegression(df, 'feature')
+    mar_lr = MarLRPandas(df, 'feature')
 
-    mock_result = MagicMock(spec=L1BinaryResultsWrapper)
+    mock_result = MagicMock()
     mock_result.pvalues = {'candidate': 0.1}
     mock_result.prsquared = 0.1
     mock_result.llr_pvalue = 0.1
@@ -213,18 +215,18 @@ def test_evaluate_mar_false():
 
 def test_predictor_significant():
     df = pd.DataFrame({'feature': [1, None, 3, None, 5]})
-    mar_lr = MARLogisticRegression(df, 'feature')
+    mar_lr = MarLRPandas(df, 'feature')
 
-    mock_result = MagicMock(spec=L1BinaryResultsWrapper)
+    mock_result = MagicMock()
     mock_result.pvalues = {'candidate': 0.01}
 
     assert mar_lr._is_predictor_significant(mock_result, 'candidate') is True
 
 def test_predictor_not_significant():
     df = pd.DataFrame({'feature': [1, None, 3, None, 5]})
-    mar_lr = MARLogisticRegression(df, 'feature')
+    mar_lr = MarLRPandas(df, 'feature')
 
-    mock_result = MagicMock(spec=L1BinaryResultsWrapper)
+    mock_result = MagicMock()
     mock_result.pvalues = {'candidate': 0.1}
 
     assert mar_lr._is_predictor_significant(mock_result, 'candidate') is False
@@ -232,36 +234,36 @@ def test_predictor_not_significant():
 
 def test_model_fit_significant():
     df = pd.DataFrame({'feature': [1, None, 3, None, 5]})
-    mar_lr = MARLogisticRegression(df, 'feature')
+    mar_lr = MarLRPandas(df, 'feature')
 
-    mock_result = MagicMock(spec=L1BinaryResultsWrapper)
+    mock_result = MagicMock()
     mock_result.prsquared = 0.3
 
     assert mar_lr._is_model_fit_significant(mock_result) is True
 
 def test_model_fit_not_significant():
     df = pd.DataFrame({'feature': [1, None, 3, None, 5]})
-    mar_lr = MARLogisticRegression(df, 'feature')
+    mar_lr = MarLRPandas(df, 'feature')
 
-    mock_result = MagicMock(spec=L1BinaryResultsWrapper)
+    mock_result = MagicMock()
     mock_result.prsquared = 0.1
 
     assert mar_lr._is_model_fit_significant(mock_result) is False
 
 def test_lrt_significant():
     df = pd.DataFrame({'feature': [1, None, 3, None, 5]})
-    mar_lr = MARLogisticRegression(df, 'feature')
+    mar_lr = MarLRPandas(df, 'feature')
 
-    mock_result = MagicMock(spec=L1BinaryResultsWrapper)
+    mock_result = MagicMock()
     mock_result.llr_pvalue = 0.01
 
     assert mar_lr._is_lrt_significant(mock_result) is True
 
 def test_lrt_not_significant():
     df = pd.DataFrame({'feature': [1, None, 3, None, 5]})
-    mar_lr = MARLogisticRegression(df, 'feature')
+    mar_lr = MarLRPandas(df, 'feature')
 
-    mock_result = MagicMock(spec=L1BinaryResultsWrapper)
+    mock_result = MagicMock()
     mock_result.llr_pvalue = 0.1
 
     assert mar_lr._is_lrt_significant(mock_result) is False

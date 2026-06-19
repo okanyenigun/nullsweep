@@ -71,6 +71,8 @@ print("Detected Pattern:", pattern)
 print("Details:", details)
 ```
 
+Feature-level detection returns `MAR_evidence` when the configured logistic screen finds an observed predictor association, otherwise `undetermined`. `undetermined` means no MAR evidence was detected by this screen; it does not prove MCAR.
+
 ### Impute Missing Values
 
 To handle missing values in a pandas DataFrame, the `impute_nulls` function offers a unified interface for various imputation strategies. Below is a comprehensive list of supported strategies, grouped by their functionality, and details about the parameters this function accepts.

@@ -12,7 +12,7 @@ This review focuses on whether the package's approaches and methods match their 
 
 NullSweep has a clear, useful API shape: detect missingness structure, classify feature-level missingness, visualize missing data, and apply handling strategies through a common router. The pandas-first packaging and lazy optional backends are also a good direction for a data-cleaning library.
 
-The main improvement area is methodological precision. Several implementations are useful building blocks, but their current public labels can be stronger than what the code actually establishes. The most important examples are monotone pattern detection, MAR/MCAR classification, and multivariate imputation methods that sometimes use only the target columns.
+The main improvement area is methodological precision. Several implementations are useful building blocks, but their current public labels can be stronger than what the code actually establishes. The most important examples are feature-level missingness evidence and multivariate imputation methods that sometimes use only the target columns.
 
 ## Findings and Improvement Ideas
 
@@ -28,15 +28,19 @@ Reasoning: a dataset-level monotone missingness pattern requires a single column
 
 Regression coverage was added in `tests/test_pattern_monotone_service.py` for a dataframe with one nested pair plus a third incompatible missingness column.
 
-### MAR/MCAR labels are stronger than the method can prove
+### MAR/MCAR label overclaim was addressed
 
-Source: `nullsweep/patterns/mtype/mar_based.py:54`, `nullsweep/patterns/mtype/mar_based.py:56`, `nullsweep/patterns/mar/pandas_lr.py:9`, `nullsweep/patterns/mar/pandas_lr.py:12`, `nullsweep/patterns/mar/base.py:73`, `nullsweep/patterns/mar/base.py:91`
+Source: `nullsweep/patterns/mtype/mar_based.py:6`, `nullsweep/patterns/mtype/mar_based.py:61`, `nullsweep/patterns/mar/base.py:81`, `nullsweep/patterns/mar/base.py:114`, `nullsweep/patterns/mar/pandas_lr.py:12`
 
-Feature-level detection returns `MAR` when any logistic association is detected and `MCAR` otherwise. The detector only screens observed numeric candidate predictors one at a time.
+Status: fixed in the current working tree.
 
-Reasoning: logistic association between a missingness indicator and observed predictors can provide evidence consistent with MAR, but lack of such evidence does not prove MCAR. MNAR cannot be ruled out from observed predictors alone. The implementation also uses L1-regularized logistic regression and then reads p-values, pseudo R-squared, and likelihood-ratio p-values from that result; those diagnostics are less straightforward after penalized fitting. Multiple candidate predictors are tested without correction.
+Feature-level detection now returns `MAR_evidence` when the logistic screen finds an observed predictor association and `undetermined` otherwise. The detector no longer synthesizes an `MCAR` label from a negative screen.
 
-Improvement idea: rename the result semantics to something like `MAR_evidence` / `no_detected_MAR_evidence`, or return `undetermined` instead of `MCAR` when no association is found. If the public API must classify `MCAR`, consider a dedicated MCAR test and document its assumptions. For MAR screening, consider multi-predictor models, categorical encoding, multiple-testing correction, and per-candidate error handling so one bad predictor does not stop the whole scan.
+Reasoning: logistic association between a missingness indicator and observed predictors can provide evidence consistent with MAR, but lack of such evidence does not prove MCAR. MNAR cannot be ruled out from observed predictors alone.
+
+The logistic fit now uses unregularized maximum-likelihood fitting for p-value and likelihood-ratio diagnostics, applies a Bonferroni-style p-value threshold adjustment across screened candidates, and records failed or non-informative candidates as no evidence instead of stopping the whole scan.
+
+Remaining improvement idea: if the public API ever needs to classify `MCAR`, add a dedicated MCAR test and document its assumptions. Future MAR screening could still add multi-predictor models and categorical encoding.
 
 ### KNN and MICE are not fully multivariate when a target column is provided
 
@@ -122,9 +126,9 @@ Improvement idea: document which strategies are native per engine and which are 
 
 ### Tests do not currently protect the methodological contracts
 
-Source: `tests/test_pattern_df.py:40`, `tests/test_pattern_monotone_service.py:3`, `tests/test_pattern_mtype_mar_based.py:6`
+Source: `tests/test_pattern_df.py:40`, `tests/test_impute_single_interpolate.py:4`, `tests/test_impute_single_manager.py:4`
 
-The current test suite still contains stale imports and mocks for older class/module names. Several tests also require optional ML/stats dependencies that are not installed by default.
+The current test suite still contains stale imports and mocks for older single-imputation class/module names. Several tests also require optional ML dependencies that are not installed by default.
 
 Reasoning: pytest stops during collection, so behavior such as monotone false positives, auto interpolation decisions, and multivariate imputer feature selection is not currently guarded.
 

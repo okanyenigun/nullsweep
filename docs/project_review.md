@@ -31,7 +31,9 @@ The manager lives in `nullsweep/patterns/df.py`, and the shared detector contrac
 
 ### `detect_feature_pattern(df, feature_name)`
 
-Classifies a feature as `MAR` or `MCAR` using the MAR-based detection manager in `nullsweep/patterns/feature.py`. The current configured method is logistic-regression based and is routed through `nullsweep/patterns/mtype/mar_based.py`.
+Screens a feature for observed evidence consistent with MAR missingness using the MAR-based detection manager in `nullsweep/patterns/feature.py`. The current configured method is logistic-regression based and is routed through `nullsweep/patterns/mtype/mar_based.py`.
+
+The public labels are `MAR_evidence` and `undetermined`. `undetermined` means this screen did not find MAR evidence; it does not prove MCAR.
 
 ### `impute_nulls(...)`
 
@@ -152,8 +154,5 @@ Several tests reference names that no longer exist in the source tree, including
 
 - `SingleImputationManager`
 - `LinearInterpolationImputer`
-- `nullsweep.patterns.monotone.service.DataFramePatternDetector`
-- `nullsweep.patterns.mar.logistic_regression.MARLogisticRegression`
-- `MARLogisticRegression` from `nullsweep.patterns.mtype.mar_based`
 
-Reasoning: stale imports stop pytest before behavior can be tested. Updating the tests to current classes such as `SingleImputer`, `LinearInterpolationImputerPandas`, `PandasDFPatternDetector`, and `MarLRPandas` would restore useful regression coverage.
+Reasoning: stale imports stop pytest before behavior can be tested. Updating the tests to current classes such as `SingleImputer` and `LinearInterpolationImputerPandas` would restore useful regression coverage.

@@ -3,6 +3,10 @@ from ...config import DataType, get_dataframe_engine
 from ...utils.optional import import_optional_class
 
 
+MAR_EVIDENCE = "MAR_evidence"
+UNDETERMINED = "undetermined"
+
+
 class MarBasedDetection:
     """
     A class to decide the missing data pattern detection method and determine the pattern.
@@ -32,7 +36,8 @@ class MarBasedDetection:
             **kwargs: Additional keyword arguments to pass to the method class.
         
         Returns:
-            Tuple[str, Dict[str, Any]]: A tuple containing the detected pattern ("MAR" or "MCAR") and the detailed result.
+            Tuple[str, Dict[str, Any]]: A tuple containing the detected pattern
+                ("MAR_evidence" or "undetermined") and the detailed result.
         
         Raises:
             ValueError: If the specified method is not supported.
@@ -52,7 +57,7 @@ class MarBasedDetection:
         service = service_instance(df, feature, **kwargs)
 
         flag, data = service.detect_pattern()
-        
-        pattern = "MAR" if flag else "MCAR"
-        
+
+        pattern = MAR_EVIDENCE if flag else UNDETERMINED
+
         return pattern, data

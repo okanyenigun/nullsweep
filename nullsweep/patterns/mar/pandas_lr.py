@@ -7,13 +7,18 @@ class MarLRPandas(MarTypeLogisticDetector):
 
     def detect_pattern(self) -> Tuple[bool, Dict[str, bool]]:
         missing_encoded_values = self.df[self.feature].isna().astype(int)
-        candidate_feature_list = [col for col in self.df.columns if col != self.feature]
+        candidate_feature_list = [
+            col
+            for col in self.df.columns
+            if col != self.feature and pd.api.types.is_numeric_dtype(self.df[col])
+        ]
+        self._set_candidate_test_count(len(candidate_feature_list))
 
         for candidate in candidate_feature_list:
-            if not pd.api.types.is_numeric_dtype(self.df[candidate]):
-                continue
-
-            self._check_candidate(missing_encoded_values, candidate)
+            try:
+                self._check_candidate(missing_encoded_values, candidate)
+            except Exception:
+                self._mappings[candidate] = False
         
         return self._mar, self._mappings
     
@@ -23,6 +28,10 @@ class MarLRPandas(MarTypeLogisticDetector):
         if cleaned_target_values.empty or df_candidate.empty:
             raise ValueError(f"The candidate feature '{candidate}' contains no valid numeric values." 
                              f"Ensure the candidate feature has numeric values and no missing data.")
+
+        if cleaned_target_values.nunique(dropna=True) < 2:
+            self._mappings[candidate] = False
+            return
         
         model_result = self._fit_logistic(cleaned_target_values, df_candidate)
 

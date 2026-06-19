@@ -7,13 +7,19 @@ class MarLRPolars(MarTypeLogisticDetector):
 
     def detect_pattern(self) -> Tuple[bool, Dict[str, bool]]:
         missing_encoded_values = self.df[self.feature].is_null().cast(pl.Int32)
-        candidate_feature_list = [col for col in self.df.columns if col != self.feature]
+        numeric_types = {pl.Float32, pl.Float64, pl.Int32, pl.Int64, pl.UInt32, pl.UInt64}
+        candidate_feature_list = [
+            col
+            for col in self.df.columns
+            if col != self.feature and self.df.schema[col] in numeric_types
+        ]
+        self._set_candidate_test_count(len(candidate_feature_list))
 
         for candidate in candidate_feature_list:
-            if not self.df.schema[candidate] in [pl.Float32, pl.Float64, pl.Int32, pl.Int64, pl.UInt32, pl.UInt64]:
-                continue
-
-            self._check_candidate(missing_encoded_values, candidate)
+            try:
+                self._check_candidate(missing_encoded_values, candidate)
+            except Exception:
+                self._mappings[candidate] = False
 
         return self._mar, self._mappings
     
@@ -23,6 +29,10 @@ class MarLRPolars(MarTypeLogisticDetector):
         if cleaned_target_values.is_empty() or df_candidate.is_empty():
             raise ValueError(f"The candidate feature '{candidate}' contains no valid numeric values." 
                              f"Ensure the candidate feature has numeric values and no missing data.")
+
+        if cleaned_target_values.n_unique() < 2:
+            self._mappings[candidate] = False
+            return
         
         model_result = self._fit_logistic(cleaned_target_values.to_pandas(), df_candidate.to_pandas())
 

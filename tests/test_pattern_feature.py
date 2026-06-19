@@ -2,6 +2,7 @@ import pytest
 import pandas as pd
 from unittest.mock import patch, MagicMock
 from nullsweep.patterns.feature import FeaturePatternManager
+from nullsweep.patterns.mtype.mar_based import MAR_EVIDENCE, UNDETERMINED
 
 @pytest.fixture
 def dataframes():
@@ -37,35 +38,35 @@ def mock_mar_based_detection():
 
 # Unit tests for detect_pattern method
 def test_detect_pattern_mar_based_logistic_mar_pattern(dataframes, mock_mar_based_detection):
-    mock_mar_based_detection.return_value.decide.return_value = ("MAR", {"info": "MAR pattern detected"})
+    mock_mar_based_detection.return_value.decide.return_value = (MAR_EVIDENCE, {"info": "MAR evidence detected"})
     manager = FeaturePatternManager()
     pattern, data = manager.detect_pattern("mar_based", "logistic", dataframes['df_missing_mar'], 'A')
-    assert pattern == "MAR"
-    assert data == {"info": "MAR pattern detected"}
+    assert pattern == MAR_EVIDENCE
+    assert data == {"info": "MAR evidence detected"}
 
-def test_detect_pattern_mar_based_logistic_mcar_pattern(dataframes, mock_mar_based_detection):
-    mock_mar_based_detection.return_value.decide.return_value = ("MCAR", {"info": "MCAR pattern detected"})
+def test_detect_pattern_mar_based_logistic_no_evidence(dataframes, mock_mar_based_detection):
+    mock_mar_based_detection.return_value.decide.return_value = (UNDETERMINED, {"info": "No MAR evidence detected"})
     manager = FeaturePatternManager()
     pattern, data = manager.detect_pattern("mar_based", "logistic", dataframes['df_missing_mcar'], 'A')
-    assert pattern == "MCAR"
-    assert data == {"info": "MCAR pattern detected"}
+    assert pattern == UNDETERMINED
+    assert data == {"info": "No MAR evidence detected"}
 
 def test_detect_pattern_unsupported_approach(dataframes):
     manager = FeaturePatternManager()
-    with pytest.raises(ValueError, match="Unsupported approach 'unsupported'. Supported approaches are: \['mar_based'\]"):
+    with pytest.raises(ValueError, match=r"Unsupported approach 'unsupported'. Supported approaches are: \['mar_based'\]"):
         manager.detect_pattern("unsupported", "logistic", dataframes['df_missing_mar'], 'A')
 
 def test_detect_pattern_no_missing_data(dataframes, mock_mar_based_detection):
-    mock_mar_based_detection.return_value.decide.return_value = ("MCAR", {"info": "No missing data"})
+    mock_mar_based_detection.return_value.decide.return_value = (UNDETERMINED, {"info": "No missing data"})
     manager = FeaturePatternManager()
     pattern, data = manager.detect_pattern("mar_based", "logistic", dataframes['df_no_missing'], 'A')
-    assert pattern == "MCAR"
+    assert pattern == UNDETERMINED
     assert data == {"info": "No missing data"}
 
 
 def test_detect_pattern_empty_dataframe(dataframes, mock_mar_based_detection):
-    mock_mar_based_detection.return_value.decide.return_value = ("MCAR", {"info": "Empty DataFrame"})
+    mock_mar_based_detection.return_value.decide.return_value = (UNDETERMINED, {"info": "Empty DataFrame"})
     manager = FeaturePatternManager()
     pattern, data = manager.detect_pattern("mar_based", "logistic", dataframes['df_empty'], 'A')
-    assert pattern == "MCAR"
+    assert pattern == UNDETERMINED
     assert data == {"info": "Empty DataFrame"}

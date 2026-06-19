@@ -9,12 +9,18 @@ class MarLRDask(MarTypeLogisticDetector):
     
     def detect_pattern(self) -> Tuple[bool, Dict[str, bool]]:
         missing_encoded_values = self.df[self.feature].isnull().astype(int)
-        candidate_features = [col for col in self.df.columns if col != self.feature]
+        candidate_features = [
+            col
+            for col in self.df.columns
+            if col != self.feature and np.issubdtype(self.df[col].dtype, np.number)
+        ]
+        self._set_candidate_test_count(len(candidate_features))
 
         for candidate in candidate_features:
-            if not np.issubdtype(self.df[candidate].dtype, np.number):
-                continue
-            self._check_candidate(missing_encoded_values, candidate)
+            try:
+                self._check_candidate(missing_encoded_values, candidate)
+            except Exception:
+                self._mappings[candidate] = False
         
         return self._mar, self._mappings
     
@@ -24,6 +30,10 @@ class MarLRDask(MarTypeLogisticDetector):
         if cleaned_target.empty or cleaned_candidate.empty:
             raise ValueError(f"The candidate feature '{candidate}' contains no valid numeric values." 
                              f"Ensure the candidate feature has numeric values and no missing data.")
+
+        if cleaned_target.nunique(dropna=True) < 2:
+            self._mappings[candidate] = False
+            return
         
         model_result = self._fit_logistic(cleaned_target, cleaned_candidate)
         mar_status = self._evaluate_mar(model_result, candidate)

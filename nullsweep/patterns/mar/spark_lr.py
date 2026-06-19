@@ -13,7 +13,7 @@ except ImportError:
 
 class MarLRSpark(MarTypeLogisticDetector):
     """
-    PySpark implementation of MAR logistic regression detector.
+    PySpark implementation of the MAR logistic evidence screen.
     """
 
     def _is_numeric_column(self, column_name: str) -> bool:
@@ -47,20 +47,21 @@ class MarLRSpark(MarTypeLogisticDetector):
             when(missing_condition, 1).otherwise(0)
         )
 
-        candidate_feature_list = [col_name for col_name in self.df.columns if col_name != self.feature]
+        candidate_feature_list = [
+            col_name
+            for col_name in self.df.columns
+            if col_name != self.feature and self._is_numeric_column(col_name)
+        ]
+        self._set_candidate_test_count(len(candidate_feature_list))
 
         for candidate in candidate_feature_list:
-            # Only process numeric columns
-            if not self._is_numeric_column(candidate):
-                continue
-
             self._check_candidate(df_with_missing, candidate)
         
         return self._mar, self._mappings
     
     def _check_candidate(self, df_with_missing, candidate: str) -> None:
         """
-        Checks if the candidate feature indicates an MAR pattern.
+        Checks if the candidate feature provides MAR evidence.
         
         Args:
             df_with_missing: DataFrame with missing values encoded.
@@ -71,6 +72,10 @@ class MarLRSpark(MarTypeLogisticDetector):
         if cleaned_target_values.empty or df_candidate.empty:
             self._mappings[candidate] = False
             return
+
+        if cleaned_target_values.nunique(dropna=True) < 2:
+            self._mappings[candidate] = False
+            return
         
         try:
             model_result = self._fit_logistic(cleaned_target_values, df_candidate)
@@ -78,8 +83,8 @@ class MarLRSpark(MarTypeLogisticDetector):
             
             if self._mappings[candidate]:
                 self._mar = True
-        except Exception as e:
-            # If model fitting fails, assume no MAR pattern
+        except Exception:
+            # If model fitting fails, record no evidence from this candidate.
             self._mappings[candidate] = False
         
         return

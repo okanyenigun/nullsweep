@@ -33,14 +33,17 @@ def detect_global_pattern(df: DataType) -> Tuple[str, Dict[str, Any]]:
 
 def detect_feature_pattern(df: DataType, feature_name: str) -> Tuple[str, Dict[str, Any]]:
     """
-    Detects the pattern of missing data in the specified feature of the DataFrame.
+    Screens the specified feature for observed evidence consistent with MAR missingness.
 
     Args:
         df (DataType): The DataFrame containing the data.
         feature_name (str): The feature/column to check for patterns.
 
     Returns:
-        Tuple[str, Dict[str, Any]]: A tuple containing the detected pattern and the detailed result.
+        Tuple[str, Dict[str, Any]]: A tuple containing the evidence label and details.
+            The label is "MAR_evidence" when the configured screen finds an
+            observed predictor association, otherwise "undetermined". A lack
+            of detected MAR evidence does not prove MCAR.
 
     Raises:
         TypeError: If the input 'df' is not a DataType.
