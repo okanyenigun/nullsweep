@@ -1,12 +1,7 @@
 import pandas as pd
-import matplotlib.pyplot as plt
 from copy import deepcopy
 from typing import Any, Dict, Tuple, Optional, Iterable, Union, Literal
-from .patterns.df import DatasetPatternManager
-from .patterns.feature import FeaturePatternManager
-from .visualization.funcs import PLOT_FUNCTIONS
-from .router import ImputeFactory
-from .config import DataType
+from .config import DataType, get_dataframe_engine
 
 
 GLOBAL_PATTERN_DETECTION_APPROACH = "coarse"
@@ -28,9 +23,9 @@ def detect_global_pattern(df: DataType) -> Tuple[str, Dict[str, Any]]:
         TypeError: If the input 'df' is not a DataType.
         ValueError: If the input DataFrame is empty.
     """
-    if not isinstance(df, DataType):
-        raise TypeError(f"Unsupported data type. Please provide a pandas, or Polars DataFrame, or Dask DataFrame. Sent: {type(df)}")
+    get_dataframe_engine(df)
 
+    from .patterns.df import DatasetPatternManager
     manager = DatasetPatternManager()
     pattern, data = manager.detect_pattern(GLOBAL_PATTERN_DETECTION_APPROACH, df)
     return pattern, data
@@ -51,12 +46,12 @@ def detect_feature_pattern(df: DataType, feature_name: str) -> Tuple[str, Dict[s
         TypeError: If the input 'df' is not a DataType.
         ValueError: If the specified feature is not found in the DataFrame columns.
     """
-    if not isinstance(df, DataType):
-        raise TypeError("The input 'df' must be a pandas or Polars DataFrame, or Dask DataFrame.")
+    get_dataframe_engine(df)
     
     if feature_name not in df.columns:
         raise ValueError(f"The specified feature '{feature_name}' is not found in the DataFrame columns. Please provide a valid feature name.")
     
+    from .patterns.feature import FeaturePatternManager
     manager = FeaturePatternManager()
     pattern, data = manager.detect_pattern(FEATURE_PATTERN_DETECT_APPROACH, MAR_BASED_PATTERN_DETECT_METHOD, df, feature_name)
     return pattern, data
@@ -101,7 +96,7 @@ def impute_nulls(
             interpolation methods for "interpolate" or estimator parameters for regression-based 
             strategies.
         in_place (bool): 
-            Whether to modify the input DataFrame in place. Defaults to True. If False, 
+            Whether to modify the input DataFrame in place. Defaults to False. If False, 
             a copy of the DataFrame is created and returned.
         **kwargs: 
             Additional arguments for the underlying imputation handlers. This may include 
@@ -152,10 +147,7 @@ def impute_nulls(
         print("Warning! The 'feature_name' argument is deprecated. Please use 'column' instead.")
         column = column if column else kwargs.get("feature_name", None)
 
-    if not isinstance(df, DataType):
-        raise TypeError("Input `df` must be a pandas or polars DataFrame, or Dask DataFrame.")
-    
-    data_engine = df.__module__.split(".")[0]
+    data_engine = get_dataframe_engine(df)
     
     if not in_place:
         if data_engine == "pyspark":
@@ -163,6 +155,7 @@ def impute_nulls(
         else:
             df = deepcopy(df)
 
+    from .router import ImputeFactory
     factory = ImputeFactory()
     operator = factory.create_imputer(strategy, data_engine, column, fill_value, strategy_params, **kwargs)
 
@@ -213,6 +206,15 @@ def plot_missing_values(
         >>> plot_missing_values(df, plot_type='percentage')
     """
     
+    try:
+        import matplotlib.pyplot as plt
+        from .visualization.funcs import PLOT_FUNCTIONS
+    except ImportError as exc:
+        raise ImportError(
+            "Missing-value visualization requires optional visualization dependencies. "
+            "Install them with `pip install 'nullsweep[viz]'`."
+        ) from exc
+
     if plot_type in PLOT_FUNCTIONS:
         fig = PLOT_FUNCTIONS[plot_type](df, **kwargs)
         plt.close(fig)
@@ -220,4 +222,3 @@ def plot_missing_values(
         raise ValueError(f"Invalid plot_type '{plot_type}'. Choose from {list(PLOT_FUNCTIONS.keys())}.")
 
     return fig
-

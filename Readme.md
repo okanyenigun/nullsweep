@@ -20,6 +20,18 @@ Install NullSweep using pip:
 pip install nullsweep
 ```
 
+The default install includes pandas support only. Optional engines and feature groups can be installed with extras:
+
+```bash
+pip install "nullsweep[polars]"
+pip install "nullsweep[dask]"
+pip install "nullsweep[spark]"
+pip install "nullsweep[ml]"     # KNN, MICE, and regression imputers
+pip install "nullsweep[stats]"  # MAR logistic pattern detection
+pip install "nullsweep[viz]"    # missing-value visualizations
+pip install "nullsweep[all]"
+```
+
 ## Usage
 
 ### Detect Global Patterns
@@ -133,7 +145,7 @@ To handle missing values in a pandas DataFrame, the `impute_nulls` function offe
   - For `constant`: `{"fill_value": 0}` for numeric columns or `"missing"` for categorical columns.
 
 - **`in_place`** _(bool)_:  
-  Whether to modify the input DataFrame in place. If `True`, the DataFrame is updated directly. If `False`, a copy of the DataFrame is returned. Defaults to `True`.
+  Whether to modify the input DataFrame in place. If `True`, the DataFrame is updated directly. If `False`, a copy of the DataFrame is returned. Defaults to `False`.
 
 - **`**kwargs`\*\* _(Any)_:  
   Additional arguments for handler-specific configurations or compatibility.

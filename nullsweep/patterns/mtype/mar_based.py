@@ -1,9 +1,6 @@
 from typing import Any, Dict, Tuple
-from ..mar.polars_lr import MarLRPolars
-from ..mar.pandas_lr import MarLRPandas
-from ..mar.dask_lr import MarLRDask
-from ..mar.spark_lr import MarLRSpark
-from ...config import DataType
+from ...config import DataType, get_dataframe_engine
+from ...utils.optional import import_optional_class
 
 
 class MarBasedDetection:
@@ -17,10 +14,10 @@ class MarBasedDetection:
     def __init__(self):
         self._methods: Dict[str, Any] = {
             "logistic": {
-                "pandas": MarLRPandas,
-                "polars": MarLRPolars,
-                "dask": MarLRDask,
-                "pyspark": MarLRSpark,
+                "pandas": ("nullsweep.patterns.mar.pandas_lr", "MarLRPandas", "stats"),
+                "polars": ("nullsweep.patterns.mar.polars_lr", "MarLRPolars", "stats"),
+                "dask": ("nullsweep.patterns.mar.dask_lr", "MarLRDask", "stats"),
+                "pyspark": ("nullsweep.patterns.mar.spark_lr", "MarLRSpark", "stats"),
             },
         }
 
@@ -43,16 +40,15 @@ class MarBasedDetection:
         if method not in self._methods:
             raise ValueError(f"Unsupported method '{method}'. Supported methods are: {list(self._methods.keys())}")
         
-        engine = df.__module__.split(".")[0]
-        # Map pyspark module to pyspark engine name
-        if engine in ("pyspark", "spark", "spark_engine"):
-            engine = "pyspark"
+        engine = get_dataframe_engine(df)
 
         if engine not in self._methods.get(method):
             raise ValueError(f"Unsupported engine '{engine}' for method '{method}'." 
                              f"Supported engines are: {list(self._methods.get(method).keys())}")
         
-        service_instance = self._methods.get(method).get(engine)
+        service_definition = self._methods.get(method).get(engine)
+        module_path, class_name, extra = service_definition
+        service_instance = import_optional_class(module_path, class_name, extra, "MAR detection")
         service = service_instance(df, feature, **kwargs)
 
         flag, data = service.detect_pattern()

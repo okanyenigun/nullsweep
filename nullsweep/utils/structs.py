@@ -1,7 +1,7 @@
 import inspect
 import pandas as pd
-import polars as pl
 from typing import Type, Dict, Any
+from .optional import import_optional_module
 
 
 class Structs:
@@ -28,7 +28,7 @@ class Structs:
             return "categorical"
         
     @staticmethod
-    def detect_series_type_polars(series: pl.Series) -> str:
+    def detect_series_type_polars(series) -> str:
         """
         Detects the type of a Polars Series as one of "continuous", "categorical", or "date".
 
@@ -38,6 +38,7 @@ class Structs:
         Returns:
             str: The type of the series - "continuous", "categorical", or "date".
         """
+        pl = import_optional_module("polars", "polars", "Polars support")
         dtype = series.dtype
         if dtype.is_temporal():
             return "date"

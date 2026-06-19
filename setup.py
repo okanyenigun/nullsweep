@@ -5,6 +5,31 @@ with open("Readme.md", "r") as f:
     long_description = f.read()
 
 
+PANDAS_DEPS = ['pandas==2.2.2']
+POLARS_DEPS = ['polars==1.23.0', 'pyarrow==19.0.1']
+DASK_DEPS = [
+    'dask==2025.4.1',
+    'fsspec==2025.3.2',
+    'locket==1.0.0',
+    'partd==1.4.2',
+    'pyyaml==6.0.2',
+    'toolz==1.0.0',
+    'jinja2==3.1.6',
+    'dask-ml==2025.1.0',
+]
+SPARK_DEPS = ['pyspark>=3.5.0']
+ML_DEPS = ['scikit-learn==1.6.1']
+STATS_DEPS = ['statsmodels==0.14.2']
+VIZ_DEPS = [
+    'matplotlib',
+    'seaborn==0.13.2',
+    'missingno==0.5.2',
+    'upsetplot==0.9.0',
+    'wordcloud==1.9.4',
+]
+ALL_DEPS = sorted(set(POLARS_DEPS + DASK_DEPS + SPARK_DEPS + ML_DEPS + STATS_DEPS + VIZ_DEPS))
+
+
 setup(
     name="nullsweep",
     version="0.6.0",
@@ -31,27 +56,15 @@ setup(
     'Programming Language :: Python :: 3.11',
     'Operating System :: OS Independent'
     ],
-    install_requires=[
-        'pandas==2.2.2',
-        'scipy==1.13.1',
-        'statsmodels==0.14.2',
-        'scikit-learn==1.6.1',
-        'seaborn==0.13.2',
-        'missingno==0.5.2',
-        'upsetplot==0.9.0',
-        'wordcloud==1.9.4',
-        'polars==1.23.0',
-        'pyarrow==19.0.1',
-        'dask==2025.4.1',
-        'fsspec==2025.3.2',
-        'locket==1.0.0',
-        'partd==1.4.2', 
-        'pyyaml==6.0.2',
-        'toolz==1.0.0',
-        'jinja2==3.1.6',
-        'dask-ml==2025.1.0',
-        ],
+    install_requires=PANDAS_DEPS,
     extras_require={
+        'polars': POLARS_DEPS,
+        'dask': DASK_DEPS,
+        'spark': SPARK_DEPS,
+        'ml': ML_DEPS,
+        'stats': STATS_DEPS,
+        'viz': VIZ_DEPS,
+        'all': ALL_DEPS,
         'dev': ['twine==5.1.1'],
         'test': ['pytest==8.2.2']
     },

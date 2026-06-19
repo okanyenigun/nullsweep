@@ -1,11 +1,5 @@
+from importlib import import_module
 from typing import Any, Dict, Iterable, Optional, Union
-from .deletion.factory import ColumnDeleterFactory
-from .deletion.factory import ListWiseDeleterFactory
-from .flag.factory import MissingIndicatorFactory
-from .impute.multi.knn.factory import KnnFactory
-from .impute.multi.mice.factory import MiceFactory
-from .impute.multi.regression.factory import RegressionFactory
-from .impute.single.factory import SimpleImputeFactory
 from .bases.handler import AHandler
 from .utils.structs import Structs
 
@@ -14,21 +8,26 @@ class ImputeFactory:
 
     def __init__(self):
         self._methods = {
-            "delete_column": ColumnDeleterFactory,
-            "listwise": ListWiseDeleterFactory,
-            "flag": MissingIndicatorFactory,
-            "knn": KnnFactory,
-            "mice": MiceFactory,
-            "regression": RegressionFactory,
-            "mean": SimpleImputeFactory,
-            "median": SimpleImputeFactory,
-            "most_frequent": SimpleImputeFactory,
-            "constant": SimpleImputeFactory,
-            "interpolate": SimpleImputeFactory,
-            "backfill": SimpleImputeFactory,
-            "forwardfill": SimpleImputeFactory,
-            "auto": SimpleImputeFactory,
+            "delete_column": ("nullsweep.deletion.factory", "ColumnDeleterFactory"),
+            "listwise": ("nullsweep.deletion.factory", "ListWiseDeleterFactory"),
+            "flag": ("nullsweep.flag.factory", "MissingIndicatorFactory"),
+            "knn": ("nullsweep.impute.multi.knn.factory", "KnnFactory"),
+            "mice": ("nullsweep.impute.multi.mice.factory", "MiceFactory"),
+            "regression": ("nullsweep.impute.multi.regression.factory", "RegressionFactory"),
+            "mean": ("nullsweep.impute.single.factory", "SimpleImputeFactory"),
+            "median": ("nullsweep.impute.single.factory", "SimpleImputeFactory"),
+            "most_frequent": ("nullsweep.impute.single.factory", "SimpleImputeFactory"),
+            "constant": ("nullsweep.impute.single.factory", "SimpleImputeFactory"),
+            "interpolate": ("nullsweep.impute.single.factory", "SimpleImputeFactory"),
+            "backfill": ("nullsweep.impute.single.factory", "SimpleImputeFactory"),
+            "forwardfill": ("nullsweep.impute.single.factory", "SimpleImputeFactory"),
+            "auto": ("nullsweep.impute.single.factory", "SimpleImputeFactory"),
         }
+
+    def _load_factory(self, strategy: str):
+        module_path, class_name = self._methods[strategy]
+        module = import_module(module_path)
+        return getattr(module, class_name)
 
     def create_imputer(
             self, 
@@ -40,11 +39,11 @@ class ImputeFactory:
             **kwargs
             ) -> AHandler:
         
-        operator_factory = self._methods.get(strategy)
-        if operator_factory is None:
+        if strategy not in self._methods:
             raise RuntimeError(f"Unsupported strategy '{strategy}'." 
                                f"Supported strategies are: {list(self._methods.keys())}")
 
+        operator_factory = self._load_factory(strategy)
         operator_class = operator_factory.get_handler(data_engine)
 
         params = {
@@ -61,4 +60,3 @@ class ImputeFactory:
         operator = operator_class(**atts)
 
         return operator
-

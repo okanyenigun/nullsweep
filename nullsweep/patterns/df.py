@@ -1,9 +1,6 @@
 from typing import Any, Dict, Tuple
-from .monotone.pandas_engine import PandasDFPatternDetector
-from .monotone.polars_engine import PolarsDFPatternDetector
-from .monotone.dask_engine import DaskDFPatternDetector
-from .monotone.spark_engine import SparkDFPatternDetector
-from ..config import DataType
+from ..config import DataType, get_dataframe_engine
+from ..utils.optional import import_optional_class
 
 
 class DatasetPatternManager:
@@ -17,10 +14,10 @@ class DatasetPatternManager:
     def __init__(self):
         self._decider = {
             "coarse": {
-                "pandas": PandasDFPatternDetector,
-                "polars": PolarsDFPatternDetector,
-                "dask": DaskDFPatternDetector,
-                "pyspark": SparkDFPatternDetector,
+                "pandas": ("nullsweep.patterns.monotone.pandas_engine", "PandasDFPatternDetector", "pandas"),
+                "polars": ("nullsweep.patterns.monotone.polars_engine", "PolarsDFPatternDetector", "polars"),
+                "dask": ("nullsweep.patterns.monotone.dask_engine", "DaskDFPatternDetector", "dask"),
+                "pyspark": ("nullsweep.patterns.monotone.spark_engine", "SparkDFPatternDetector", "spark"),
             }
         }
 
@@ -39,18 +36,20 @@ class DatasetPatternManager:
         Raises:
             ValueError: If the specified approach is not supported.
         """
-        engine = df.__module__.split(".")[0]
+        engine = get_dataframe_engine(df)
 
         if approach not in self._decider:
             raise ValueError(
                 f"Unsupported approach '{approach}'. Supported approaches are: {list(self._decider.keys())}")
 
-        service_instance = self._decider.get(approach).get(engine)
+        service_definition = self._decider.get(approach).get(engine)
 
-        if service_instance is None:
+        if service_definition is None:
             raise ValueError(f"Unsupported engine '{engine}' for approach '{approach}'"
                              f"Supported engines are: {list(self._decider.get(approach).keys())}")
 
+        module_path, class_name, extra = service_definition
+        service_instance = import_optional_class(module_path, class_name, extra, "Global pattern detection")
         service = service_instance(df, **kwargs)
         pattern, data = service.detect_pattern()
 

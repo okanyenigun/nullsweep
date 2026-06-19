@@ -1,6 +1,5 @@
 import pandas as pd
 import numpy as np
-from scipy.stats import skew, shapiro
 from typing import Dict, Any, Optional
 from ....utils.structs import Structs
 from ....utils.decorators import series_to_pandas
@@ -55,14 +54,15 @@ class SingleImputationStrategyDecider:
         if self._is_time_series(series) and self._has_sporadic_missing_values(series):
             return "interpolate"
         
-        series_skewness = skew(series.dropna())
-        shapiro_test = shapiro(series.dropna())
-        p_value = shapiro_test.pvalue
+        non_missing = series.dropna()
+        if non_missing.empty:
+            return "median"
+
+        series_skewness = non_missing.skew()
         
         skewness_threshold = self._thresholds["skewness"]
-        p_value_threshold = self._thresholds["shapiro_p_value"]
 
-        if abs(series_skewness) < skewness_threshold and p_value > p_value_threshold:
+        if abs(series_skewness) < skewness_threshold:
             return "mean"
         else:
             return "median"

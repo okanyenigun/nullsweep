@@ -1,44 +1,38 @@
-from .pandas_engine.column import ColumnDeleterPandas
-from .pandas_engine.listwise import ListWiseDeleterPandas
-from .polars_engine.column import ColumnDeleterPolars
-from .polars_engine.listwise import ListWiseDeleterPolars
-from .dask_engine.column import ColumnDeleterDask
-from .dask_engine.listwise import ListWiseDeleterDask
-from .spark_engine.column import ColumnDeleterSpark
-from .spark_engine.listwise import ListWiseDeleterSpark
 from ..bases.handler import AHandler
+from ..utils.optional import import_optional_class
+
+
+def _load_handler(handler_map, data_engine: str, feature: str):
+    if data_engine not in handler_map:
+        raise ValueError(f"Unsupported data engine. Choose from {list(handler_map.keys())}. Sent: {data_engine}")
+
+    module_path, class_name, extra = handler_map[data_engine]
+    return import_optional_class(module_path, class_name, extra, feature)
 
 
 class ColumnDeleterFactory:
 
     _handler_map = {
-        "pandas": ColumnDeleterPandas,
-        "polars": ColumnDeleterPolars,
-        "dask": ColumnDeleterDask,
-        "pyspark": ColumnDeleterSpark,
+        "pandas": ("nullsweep.deletion.pandas_engine.column", "ColumnDeleterPandas", "pandas"),
+        "polars": ("nullsweep.deletion.polars_engine.column", "ColumnDeleterPolars", "polars"),
+        "dask": ("nullsweep.deletion.dask_engine.column", "ColumnDeleterDask", "dask"),
+        "pyspark": ("nullsweep.deletion.spark_engine.column", "ColumnDeleterSpark", "spark"),
     }
 
     @staticmethod
     def get_handler(data_engine: str) -> AHandler:
-        if data_engine not in ColumnDeleterFactory._handler_map:
-            raise ValueError(f"Unsupported data engine. Choose from {list(ColumnDeleterFactory._handler_map.keys())}. Sent: {data_engine}")
-        
-        return ColumnDeleterFactory._handler_map[data_engine]
+        return _load_handler(ColumnDeleterFactory._handler_map, data_engine, "Column deletion")
     
 
 class ListWiseDeleterFactory:
 
     _handler_map = {
-        "pandas": ListWiseDeleterPandas,
-        "polars": ListWiseDeleterPolars,
-        "dask": ListWiseDeleterDask,
-        "pyspark": ListWiseDeleterSpark,
+        "pandas": ("nullsweep.deletion.pandas_engine.listwise", "ListWiseDeleterPandas", "pandas"),
+        "polars": ("nullsweep.deletion.polars_engine.listwise", "ListWiseDeleterPolars", "polars"),
+        "dask": ("nullsweep.deletion.dask_engine.listwise", "ListWiseDeleterDask", "dask"),
+        "pyspark": ("nullsweep.deletion.spark_engine.listwise", "ListWiseDeleterSpark", "spark"),
     }
 
     @staticmethod
     def get_handler(data_engine: str) -> AHandler:
-        if data_engine not in ListWiseDeleterFactory._handler_map:
-            raise ValueError(f"Unsupported data engine. Choose from {list(ListWiseDeleterFactory._handler_map.keys())}. Sent: {data_engine}")
-        
-        return ListWiseDeleterFactory._handler_map[data_engine]
-
+        return _load_handler(ListWiseDeleterFactory._handler_map, data_engine, "Listwise deletion")

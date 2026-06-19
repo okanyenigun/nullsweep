@@ -1,12 +1,11 @@
 import pandas as pd
-from sklearn.impute import SimpleImputer
 from typing import Any
 from ....bases.handler import AHandler
 
 
 class SimpleImputerWrapper(AHandler):
     """
-    A wrapper for sklearn's SimpleImputer to handle single-column imputations.
+    A pandas implementation for simple single-column imputations.
     """
 
     def __init__(self, column: str, strategy="most_frequent", fill_value: Any = None) -> None:
@@ -22,20 +21,34 @@ class SimpleImputerWrapper(AHandler):
         self.column = column
         self.strategy = strategy
         self.fill_value = fill_value
-        self.imputer = SimpleImputer(strategy=strategy, fill_value=fill_value)
+        self.impute_value = None
 
     def fit(self, df: pd.DataFrame) -> 'SimpleImputerWrapper':
         if self.column not in df.columns:
             raise ValueError(f"Column '{self.column}' not found in the DataFrame.")
 
-        # Reshape the column as SimpleImputer expects 2D input
-        self.imputer.fit(df[[self.column]])
+        series = df[self.column].dropna()
+        if self.strategy == "mean":
+            self.impute_value = series.mean()
+        elif self.strategy == "median":
+            self.impute_value = series.median()
+        elif self.strategy == "most_frequent":
+            if series.empty:
+                raise ValueError("No non-missing values to compute the most frequent value.")
+            self.impute_value = series.mode().iloc[0]
+        elif self.strategy == "constant":
+            if self.fill_value is None:
+                raise ValueError("`fill_value` must be specified for the 'constant' strategy.")
+            self.impute_value = self.fill_value
+
         return self
 
     def transform(self, df: pd.DataFrame) -> pd.DataFrame:
         if self.column not in df.columns:
             raise ValueError(f"Column '{self.column}' not found in the DataFrame.")
 
-        # Apply the imputer and update the column
-        df[self.column] = self.imputer.transform(df[[self.column]])
+        if self.impute_value is None:
+            raise ValueError("The imputer has not been fitted yet. Call 'fit' first.")
+
+        df[self.column] = df[self.column].fillna(self.impute_value)
         return df
