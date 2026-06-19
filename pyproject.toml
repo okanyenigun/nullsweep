@@ -1,0 +1,101 @@
+[build-system]
+requires = ["setuptools>=77", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "nullsweep"
+version = "0.6.0"
+description = "A comprehensive Python package for managing and analyzing missing data in pandas DataFrames, starting with detection and expanding to complete handling."
+readme = { file = "Readme.md", content-type = "text/markdown" }
+requires-python = ">=3.10"
+license = "MIT"
+license-files = ["LICENCE.md"]
+authors = [
+    { name = "Okan Yenigun", email = "okanyenigun@gmail.com" },
+]
+classifiers = [
+    "Development Status :: 3 - Alpha",
+    "Intended Audience :: Developers",
+    "Intended Audience :: Science/Research",
+    "Topic :: Software Development :: Libraries :: Python Modules",
+    "Topic :: Scientific/Engineering :: Mathematics",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3.10",
+    "Programming Language :: Python :: 3.11",
+    "Programming Language :: Python :: 3.12",
+    "Operating System :: OS Independent",
+]
+dependencies = [
+    "pandas==2.2.2",
+]
+
+[project.urls]
+Homepage = "https://github.com/okanyenigun/nullsweep"
+Repository = "https://github.com/okanyenigun/nullsweep"
+Changelog = "https://github.com/okanyenigun/nullsweep/blob/main/CHANGE.md"
+
+[project.optional-dependencies]
+polars = [
+    "polars==1.23.0",
+    "pyarrow==19.0.1",
+]
+dask = [
+    "dask==2025.4.1",
+    "fsspec==2025.3.2",
+    "locket==1.0.0",
+    "partd==1.4.2",
+    "pyyaml==6.0.2",
+    "toolz==1.0.0",
+    "jinja2==3.1.6",
+    "dask-ml==2025.1.0",
+]
+spark = [
+    "pyspark>=3.5.0",
+]
+ml = [
+    "scikit-learn==1.6.1",
+]
+stats = [
+    "statsmodels==0.14.2",
+]
+viz = [
+    "matplotlib",
+    "seaborn==0.13.2",
+    "missingno==0.5.2",
+    "upsetplot==0.9.0",
+    "wordcloud==1.9.4",
+]
+all = [
+    "polars==1.23.0",
+    "pyarrow==19.0.1",
+    "dask==2025.4.1",
+    "fsspec==2025.3.2",
+    "locket==1.0.0",
+    "partd==1.4.2",
+    "pyyaml==6.0.2",
+    "toolz==1.0.0",
+    "jinja2==3.1.6",
+    "dask-ml==2025.1.0",
+    "pyspark>=3.5.0",
+    "scikit-learn==1.6.1",
+    "statsmodels==0.14.2",
+    "matplotlib",
+    "seaborn==0.13.2",
+    "missingno==0.5.2",
+    "upsetplot==0.9.0",
+    "wordcloud==1.9.4",
+]
+test = [
+    "pytest==8.2.2",
+]
+dev = [
+    "build==1.2.2.post1",
+    "pytest==8.2.2",
+    "twine==5.1.1",
+]
+
+[tool.setuptools.packages.find]
+include = ["nullsweep*"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]

@@ -101,6 +101,14 @@ Polars, Dask, and Spark have engine-specific modules for several features and ar
 
 Optional engine installs are exposed through extras such as `nullsweep[polars]`, `nullsweep[dask]`, and `nullsweep[spark]`. Optional feature groups include `nullsweep[ml]`, `nullsweep[stats]`, and `nullsweep[viz]`.
 
+## Packaging Configuration
+
+Project metadata, runtime dependencies, optional extras, package discovery, and pytest defaults now live in `pyproject.toml`.
+
+`setup.py` is kept as a minimal compatibility shim for tooling that still expects the file to exist. Dependency resolution is reproducible through the committed `uv.lock` file.
+
+The default install depends on pandas only. Optional groups remain available through extras such as `polars`, `dask`, `spark`, `ml`, `stats`, `viz`, `all`, `test`, and `dev`.
+
 ## Verification Notes
 
 Commands run during review after the optional-backend change:
@@ -113,6 +121,18 @@ Result: passed.
 
 ```bash
 uv run python -m compileall nullsweep
+```
+
+Result: passed.
+
+```bash
+uv lock --check
+```
+
+Result: passed.
+
+```bash
+uv run --extra dev python -m build --sdist --wheel
 ```
 
 Result: passed.
@@ -148,9 +168,3 @@ Reasoning: users following the README through `impute_nulls(strategy="least_freq
 `plot_pair` adds a `missing` column directly to the dataframe it receives when that input is already pandas.
 
 Reasoning: plotting helpers are usually expected to be read-only. Copying before adding helper columns would prevent surprising changes to a user's dataframe.
-
-### Add a modern project configuration
-
-The repository has `setup.py` but no `pyproject.toml`, lock file, or committed requirements file for development and testing.
-
-Reasoning: a modern project file would make local setup, editable installs, dependency extras, package metadata, and CI configuration more discoverable and reproducible.
