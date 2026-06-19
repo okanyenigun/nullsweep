@@ -17,6 +17,7 @@ class ImputeFactory:
             "mean": ("nullsweep.impute.single.factory", "SimpleImputeFactory"),
             "median": ("nullsweep.impute.single.factory", "SimpleImputeFactory"),
             "most_frequent": ("nullsweep.impute.single.factory", "SimpleImputeFactory"),
+            "least_frequent": ("nullsweep.impute.single.factory", "SimpleImputeFactory"),
             "constant": ("nullsweep.impute.single.factory", "SimpleImputeFactory"),
             "interpolate": ("nullsweep.impute.single.factory", "SimpleImputeFactory"),
             "backfill": ("nullsweep.impute.single.factory", "SimpleImputeFactory"),

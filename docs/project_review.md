@@ -48,6 +48,7 @@ Supported public strategies are:
 - `mean`
 - `median`
 - `most_frequent`
+- `least_frequent`
 - `constant`
 - `interpolate`
 - `backfill`
@@ -156,15 +157,3 @@ Several tests reference names that no longer exist in the source tree, including
 - `MARLogisticRegression` from `nullsweep.patterns.mtype.mar_based`
 
 Reasoning: stale imports stop pytest before behavior can be tested. Updating the tests to current classes such as `SingleImputer`, `LinearInterpolationImputerPandas`, `PandasDFPatternDetector`, and `MarLRPandas` would restore useful regression coverage.
-
-### Decide whether `least_frequent` is public
-
-The single-imputation managers support `least_frequent` for categorical data, and the README documents it, but `nullsweep/router.py` does not expose it as a public strategy.
-
-Reasoning: users following the README through `impute_nulls(strategy="least_frequent")` will hit an unsupported-strategy error. Either the router should expose the strategy or the docs should remove it.
-
-### Avoid plotting side effects
-
-`plot_pair` adds a `missing` column directly to the dataframe it receives when that input is already pandas.
-
-Reasoning: plotting helpers are usually expected to be read-only. Copying before adding helper columns would prevent surprising changes to a user's dataframe.

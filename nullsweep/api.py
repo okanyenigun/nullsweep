@@ -85,7 +85,7 @@ def impute_nulls(
             The imputation strategy to use. Supports a variety of strategies, including:
             - For continuous features: "mean", "median", "most_frequent", "constant", 
               "interpolate", "backfill", "forwardfill".
-            - For categorical features: "most_frequent", "constant", 
+            - For categorical features: "most_frequent", "least_frequent", "constant", 
               "backfill", "forwardfill".
             - For date features: "interpolate", "backfill"
             - "auto": Automatically decides the best strategy based on the data.

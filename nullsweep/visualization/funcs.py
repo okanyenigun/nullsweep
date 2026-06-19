@@ -66,6 +66,7 @@ def plot_wordcloud(df: pd.DataFrame) -> Figure:
 
 @to_pandas
 def plot_pair(df: pd.DataFrame) -> Figure:
+    df = df.copy()
     df['missing'] = df.isnull().any(axis=1)
     g = sns.pairplot(df, hue='missing')
     return g.figure
