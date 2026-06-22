@@ -16,44 +16,23 @@ class PolarsDFPatternDetector(ADataFramePatternDetector):
         return None
     
     def detect_monotone(self) -> Tuple[bool, pl.DataFrame]:
-        df_na_pl = self.df.select([
+        null_df = self.df.select([
             pl.col(c).is_null().alias(c) for c in self.df.columns
         ])
 
-        missing_counts = {
-            c: int(df_na_pl.select(pl.col(c).sum()).to_series()[0])
-            for c in df_na_pl.columns
-        }
-        columns_with_missing = [c for c, count in missing_counts.items() if count > 0]
+        mask_all = null_df.to_numpy()
+        columns = list(self.df.columns)
+        has_missing = mask_all.any(axis=0)
+        columns_with_missing = [col for col, flag in zip(columns, has_missing) if flag]
 
-        n = len(columns_with_missing)
-        monotone_dict = {c: [False]*n for c in columns_with_missing}
-        implications = {}
+        if not columns_with_missing:
+            return False, pl.DataFrame()
 
-        for i, col1 in enumerate(columns_with_missing):
-            for j, col2 in enumerate(columns_with_missing):
-                if col1 == col2:
-                    continue
+        keep_idx = [i for i, flag in enumerate(has_missing) if flag]
+        implication, monotone = self._monotone_implications(mask_all[:, keep_idx])
 
-                is_monotone = df_na_pl.select(
-                    (pl.col(col2) | ~pl.col(col1)).all().alias("m")
-                ).to_series()[0]
-                monotone_dict[col1][j] = bool(is_monotone)
-                implications[(col1, col2)] = bool(is_monotone)
-
-        monotone_matrix_pl = pl.DataFrame(monotone_dict)
-
-        if len(columns_with_missing) < 2:
-            return False, monotone_matrix_pl
-
-        ordered_columns = sorted(
-            columns_with_missing,
-            key=lambda col: (missing_counts[col], columns_with_missing.index(col)),
+        monotone_matrix_pl = pl.DataFrame(
+            {col: implication[i].tolist() for i, col in enumerate(columns_with_missing)}
         )
 
-        monotone_property = all(
-            implications.get((ordered_columns[i], ordered_columns[i + 1]), False)
-            for i in range(len(ordered_columns) - 1)
-        )
-
-        return monotone_property, monotone_matrix_pl
+        return monotone, monotone_matrix_pl

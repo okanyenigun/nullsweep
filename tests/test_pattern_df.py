@@ -34,12 +34,13 @@ def dataframes():
         'df_empty': df_empty
     }
 
-# Mock the DataFramePatternDetector class
 @pytest.fixture
 def mock_dataframe_pattern_detector():
-    with patch('nullsweep.patterns.df.DataFramePatternDetector', autospec=True) as MockPatternDetector:
+    with patch('nullsweep.patterns.df.import_optional_class') as mock_import:
+        MockPatternDetector = MagicMock()
         instance = MockPatternDetector.return_value
         instance.detect_pattern = MagicMock()
+        mock_import.return_value = MockPatternDetector
         yield MockPatternDetector
 
 # Unit tests for detect_pattern method

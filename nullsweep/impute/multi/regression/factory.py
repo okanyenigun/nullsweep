@@ -6,8 +6,6 @@ class RegressionFactory:
     _handler_map = {
         "pandas": ("nullsweep.impute.multi.regression.pandas_engine.regression", "RegressionImputer", "ml"),
         "polars": ("nullsweep.impute.multi.regression.pandas_engine.regression", "RegressionImputer", "ml"),
-        "dask": ("nullsweep.impute.multi.regression.dask_engine.regression", "RegressionImputerDask", "dask"),
-        "pyspark": ("nullsweep.impute.multi.regression.spark_engine.regression", "RegressionImputerSpark", "spark"),
     }
 
     @staticmethod

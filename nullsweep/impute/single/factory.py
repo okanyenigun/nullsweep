@@ -6,8 +6,6 @@ class SimpleImputeFactory:
     _handler_map = {
         "pandas": ("nullsweep.impute.single.pandas_engine.manager", "SingleImputationPandas", "pandas"),
         "polars": ("nullsweep.impute.single.polars_engine.manager", "SingleImputationPolars", "polars"),
-        "dask": ("nullsweep.impute.single.dask_engine.manager", "SingleImputationDask", "dask"),
-        "pyspark": ("nullsweep.impute.single.spark_engine.manager", "SingleImputationSpark", "spark"),
     }
 
     @staticmethod

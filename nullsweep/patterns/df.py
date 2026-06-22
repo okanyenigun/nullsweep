@@ -16,8 +16,6 @@ class DatasetPatternManager:
             "coarse": {
                 "pandas": ("nullsweep.patterns.monotone.pandas_engine", "PandasDFPatternDetector", "pandas"),
                 "polars": ("nullsweep.patterns.monotone.polars_engine", "PolarsDFPatternDetector", "polars"),
-                "dask": ("nullsweep.patterns.monotone.dask_engine", "DaskDFPatternDetector", "dask"),
-                "pyspark": ("nullsweep.patterns.monotone.spark_engine", "SparkDFPatternDetector", "spark"),
             }
         }
 

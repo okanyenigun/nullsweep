@@ -16,13 +16,23 @@ class MarTypeLogisticDetector(ABC):
         p_value_threshold (float): The threshold for p-values to consider a predictor significant.
         pseudo_r_squared_threshold (float): The threshold for pseudo R-squared to consider the model fit significant.
     """
-    def __init__(self, df: DataType, feature: str, p_value_threshold: float=0.05, pseudo_r_squared_threshold: float=0.2):
+    def __init__(
+        self,
+        df: DataType,
+        feature: str,
+        p_value_threshold: float = 0.05,
+        pseudo_r_squared_threshold: float = 0.2,
+        include_categorical: bool = True,
+        multivariate: bool = False,
+    ):
         self.df = df
         self.feature = feature
         self._mar = False
         self._mappings = {}
         self.p_value_threshold = p_value_threshold
         self.pseudo_r_squared_threshold = pseudo_r_squared_threshold
+        self.include_categorical = include_categorical
+        self.multivariate = multivariate
         self._candidate_test_count = 1
 
     @abstractmethod
@@ -67,7 +77,7 @@ class MarTypeLogisticDetector(ABC):
         """
         pass
 
-    def _fit_logistic(self, cleaned_target_values: pd.Series, df_candidate: str) -> Any:
+    def _fit_logistic(self, cleaned_target_values: pd.Series, df_candidate: "pd.DataFrame") -> Any:
         """
         Fits a logistic regression model to the cleaned data.
         
@@ -103,15 +113,44 @@ class MarTypeLogisticDetector(ABC):
     def _is_predictor_significant(self, model_result: Any, candidate: str) -> bool:
         """
         Checks if the predictor's p-value is significant.
-        
+
         Args:
             model_result (Any): The results of the fitted logistic regression model.
             candidate (str): The candidate feature being evaluated.
-        
+
         Returns:
             bool: True if the predictor is significant, False otherwise.
         """
         return model_result.pvalues[candidate] < self._effective_p_value_threshold()
+
+    def _is_group_significant(self, model_result: Any, term_columns: list) -> bool:
+        """
+        Checks if any term in a group of design columns is significant. Used for
+        categorical predictors (one-hot dummies) and the multivariable model,
+        where a single original feature maps to one or more design columns.
+
+        Args:
+            model_result (Any): The results of the fitted logistic regression model.
+            term_columns (list): The design-matrix column names for the feature.
+
+        Returns:
+            bool: True if at least one term is significant, False otherwise.
+        """
+        threshold = self._effective_p_value_threshold()
+        return any(
+            float(model_result.pvalues.get(col, 1.0)) < threshold
+            for col in term_columns
+        )
+
+    def _evaluate_mar_group(self, model_result: Any, term_columns: list) -> bool:
+        """
+        Group analogue of ``_evaluate_mar``: a categorical/multivariable feature
+        provides MAR evidence when at least one of its terms is significant and
+        the overall model fit is significant (pseudo R-squared and LRT).
+        """
+        return (self._is_group_significant(model_result, term_columns) and
+                self._is_model_fit_significant(model_result) and
+                self._is_lrt_significant(model_result))
     
     def _is_model_fit_significant(self, model_result: Any) -> bool:
         """

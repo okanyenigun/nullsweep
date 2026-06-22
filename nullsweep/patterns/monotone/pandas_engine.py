@@ -20,28 +20,10 @@ class PandasDFPatternDetector(ADataFramePatternDetector):
         if not columns_with_missing:
             return False, pd.DataFrame()
 
-        monotone_matrix = pd.DataFrame(False, index=columns_with_missing, columns=columns_with_missing)
+        implication, monotone = self._monotone_implications(df_na[columns_with_missing].to_numpy())
 
-        for col1 in columns_with_missing:
-            for col2 in columns_with_missing:
-                if col1 == col2:
-                    continue
-
-                if (df_na[col2] | ~df_na[col1]).all():
-                    monotone_matrix.loc[col1, col2] = True
-
-        if len(columns_with_missing) < 2:
-            return False, monotone_matrix
-
-        missing_counts = df_na[columns_with_missing].sum()
-        ordered_columns = sorted(
-            columns_with_missing,
-            key=lambda col: (missing_counts[col], columns_with_missing.index(col)),
-        )
-
-        monotone = all(
-            bool(monotone_matrix.loc[ordered_columns[i], ordered_columns[i + 1]])
-            for i in range(len(ordered_columns) - 1)
+        monotone_matrix = pd.DataFrame(
+            implication, index=columns_with_missing, columns=columns_with_missing
         )
 
         return monotone, monotone_matrix

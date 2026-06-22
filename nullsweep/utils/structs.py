@@ -1,6 +1,6 @@
 import inspect
 import pandas as pd
-from typing import Type, Dict, Any
+from typing import Type, Dict, Any, Set, Tuple
 from .optional import import_optional_module
 
 
@@ -50,6 +50,37 @@ class Structs:
             return "categorical"
         
     @staticmethod
+    def get_class_init_params(cls: Type) -> Tuple[Set[str], bool]:
+        """
+        Inspects a class's ``__init__`` signature.
+
+        Args:
+            cls (Type): The class to inspect.
+
+        Returns:
+            Tuple[Set[str], bool]: The set of explicit keyword parameter names
+            (excluding ``self`` and any ``*args``/``**kwargs``), and a boolean
+            indicating whether the constructor accepts arbitrary keyword
+            arguments (``**kwargs``).
+        """
+        init_signature = inspect.signature(cls.__init__)
+
+        init_params: Set[str] = set()
+        accepts_var_keyword = False
+
+        for param_name, param in init_signature.parameters.items():
+            if param_name == "self":
+                continue
+            if param.kind == inspect.Parameter.VAR_KEYWORD:
+                accepts_var_keyword = True
+                continue
+            if param.kind == inspect.Parameter.VAR_POSITIONAL:
+                continue
+            init_params.add(param_name)
+
+        return init_params, accepts_var_keyword
+
+    @staticmethod
     def filter_kwargs_for_class(cls: Type, params: Dict[str, Any]) -> Dict[str, Any]:
         """
         Filters the input parameters to match the parameters of the specified class
@@ -61,14 +92,8 @@ class Structs:
         Returns:
             Dict[str, Any]: The filtered parameters that match the class parameters.
         """
-        init_signature = inspect.signature(cls.__init__)
+        init_params, _ = Structs.get_class_init_params(cls)
 
-        init_params = {
-            param_name
-            for param_name, param in init_signature.parameters.items()
-            if param_name != "self"
-            }
-        
         matched_params = {key: value for key, value in params.items() if key in init_params}
-        
+
         return matched_params

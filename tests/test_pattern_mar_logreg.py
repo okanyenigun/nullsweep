@@ -42,6 +42,8 @@ def test_detect_pattern_all_numeric_features():
     assert mappings == {'candidate1': False, 'candidate2': False}
 
 def test_detect_pattern_with_non_numeric_features():
+    # Categorical predictors are now screened (one-hot) alongside numeric ones,
+    # so a string candidate is included by default (include_categorical=True).
     data = {
         'feature': [1, None, 3, None, 5],
         'candidate1': [10, 20, 30, 40, 50],
@@ -49,6 +51,23 @@ def test_detect_pattern_with_non_numeric_features():
     }
     df = pd.DataFrame(data)
     mar_lr = MarLRPandas(df, 'feature')
+
+    with patch.object(mar_lr, '_check_candidate', side_effect=lambda missing, candidate: mar_lr._mappings.update({candidate: False})), \
+         patch.object(mar_lr, '_check_categorical_candidate', side_effect=lambda missing, candidate: mar_lr._mappings.update({candidate: False})):
+        mar, mappings = mar_lr.detect_pattern()
+
+    assert mar is False
+    assert mappings == {'candidate1': False, 'candidate2': False}
+
+
+def test_detect_pattern_excludes_categorical_when_disabled():
+    data = {
+        'feature': [1, None, 3, None, 5],
+        'candidate1': [10, 20, 30, 40, 50],
+        'candidate2': ['a', 'b', 'c', 'd', 'e']
+    }
+    df = pd.DataFrame(data)
+    mar_lr = MarLRPandas(df, 'feature', include_categorical=False)
 
     with patch.object(mar_lr, '_check_candidate', side_effect=lambda missing, candidate: mar_lr._mappings.update({candidate: False})):
         mar, mappings = mar_lr.detect_pattern()

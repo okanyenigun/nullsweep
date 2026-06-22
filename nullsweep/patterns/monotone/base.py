@@ -1,3 +1,4 @@
+import numpy as np
 from abc import ABC, abstractmethod
 from typing import Any, Dict, Tuple, Union
 from ...config import DataType
@@ -45,8 +46,50 @@ class ADataFramePatternDetector(ABC):
     def detect_monotone(self) -> Tuple[bool, DataType]:
         """
         Detects if there is a monotone pattern of missing data.
-        
+
         Returns:
             Tuple[bool, DataType]: A boolean indicating if a monotone pattern is found and the corresponding monotone matrix.
         """
         pass
+
+    @staticmethod
+    def _monotone_implications(mask: np.ndarray) -> Tuple[np.ndarray, bool]:
+        """
+        Vectorized monotone-missingness analysis over a boolean missingness mask.
+
+        Args:
+            mask (np.ndarray): Boolean array of shape ``(n_rows, k)`` where True
+                marks a missing cell. Columns must already be restricted to those
+                that contain at least one missing value, in their original order.
+
+        Returns:
+            Tuple[np.ndarray, bool]: the ``k x k`` implication matrix where
+            ``implication[i, j]`` is True when column ``i``'s missing rows are a
+            subset of column ``j``'s (i.e. "i missing implies j missing"), with a
+            False diagonal; and whether the columns form a single monotone chain.
+
+        The implication matrix is computed with one boolean matrix product
+        (``conflict = mask.T @ ~mask``) rather than an ``O(k^2)`` Python loop:
+        ``conflict[i, j]`` counts rows where ``i`` is missing but ``j`` is
+        observed, so the implication holds exactly when that count is zero.
+        Monotonicity is then decided from the missing-count-ordered consecutive
+        chain alone.
+        """
+        mask = np.asarray(mask, dtype=bool)
+        k = mask.shape[1]
+
+        conflict = mask.T.astype(np.int64) @ (~mask).astype(np.int64)
+        implication = conflict == 0
+        np.fill_diagonal(implication, False)
+
+        if k < 2:
+            return implication, False
+
+        counts = mask.sum(axis=0)
+        order = sorted(range(k), key=lambda i: (int(counts[i]), i))
+        monotone = all(
+            bool(implication[order[i], order[i + 1]])
+            for i in range(k - 1)
+        )
+
+        return implication, monotone

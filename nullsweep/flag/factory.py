@@ -6,8 +6,6 @@ class MissingIndicatorFactory:
     _handler_map = {
         "pandas": ("nullsweep.flag.pandas_engine.indicator", "MissingIndicatorPandas", "pandas"),
         "polars": ("nullsweep.flag.polars_engine.indicator", "MissingIndicatorPolars", "polars"),
-        "dask": ("nullsweep.flag.dask_engine.indicator", "MissingIndicatorDask", "dask"),
-        "pyspark": ("nullsweep.flag.spark_engine.indicator", "MissingIndicatorSpark", "spark"),
     }
 
     @staticmethod

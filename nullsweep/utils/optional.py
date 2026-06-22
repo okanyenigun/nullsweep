@@ -4,8 +4,6 @@ from typing import Any
 
 EXTRA_INSTALL_COMMANDS = {
     "polars": "pip install 'nullsweep[polars]'",
-    "dask": "pip install 'nullsweep[dask]'",
-    "spark": "pip install 'nullsweep[spark]'",
     "ml": "pip install 'nullsweep[ml]'",
     "stats": "pip install 'nullsweep[stats]'",
     "viz": "pip install 'nullsweep[viz]'",

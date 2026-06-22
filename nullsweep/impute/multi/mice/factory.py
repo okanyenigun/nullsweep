@@ -6,8 +6,6 @@ class MiceFactory:
     _handler_map = {
         "pandas": ("nullsweep.impute.multi.mice.pandas_engine.mice", "MICEImputer", "ml"),
         "polars": ("nullsweep.impute.multi.mice.pandas_engine.mice", "MICEImputer", "ml"),
-        "dask": ("nullsweep.impute.multi.mice.pandas_engine.mice", "MICEImputer", "ml"),
-        "pyspark": ("nullsweep.impute.multi.mice.pandas_engine.mice", "MICEImputer", "ml"),
     }
 
     @staticmethod

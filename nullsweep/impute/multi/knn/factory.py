@@ -6,8 +6,6 @@ class KnnFactory:
     _handler_map = {
         "pandas": ("nullsweep.impute.multi.knn.pandas_engine.knn", "KNNImputerWrapper", "ml"),
         "polars": ("nullsweep.impute.multi.knn.pandas_engine.knn", "KNNImputerWrapper", "ml"),
-        "dask": ("nullsweep.impute.multi.knn.pandas_engine.knn", "KNNImputerWrapper", "ml"),
-        "pyspark": ("nullsweep.impute.multi.knn.pandas_engine.knn", "KNNImputerWrapper", "ml"),
     }
 
     @staticmethod

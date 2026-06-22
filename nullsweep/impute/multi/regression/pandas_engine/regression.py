@@ -29,26 +29,58 @@ class RegressionImputer(AHandler):
         self.column = column
         self.estimator = estimator if estimator is not None else LinearRegression()
         self.estimators = {}
+        self.target_columns = None
         self.predictor_strategy = predictor_strategy
+
+    def _resolve_target_columns(self, df: pd.DataFrame) -> list:
+        if self.column is None:
+            return df.columns[df.isnull().any()].tolist()
+        if isinstance(self.column, str):
+            return [self.column]
+        return list(self.column)
+
+    def _validate_target_column(self, df: pd.DataFrame, column: str) -> None:
+        if column not in df.columns:
+            raise ValueError(f"Target column '{column}' not found in the DataFrame.")
+
+        if not pd.api.types.is_numeric_dtype(df[column]):
+            raise ValueError(
+                "Regression imputation supports numeric target columns only. "
+                f"Encode or use a categorical strategy for '{column}'."
+            )
+
+    def _validate_training_data(
+        self,
+        df: pd.DataFrame,
+        column: str,
+        numeric_predictors: list
+    ) -> pd.DataFrame:
+        missing_mask = df[column].isnull()
+        non_missing_data = df.loc[~missing_mask]
+
+        if non_missing_data.empty:
+            raise ValueError(
+                f"Target column '{column}' has no observed values to train "
+                "a regression imputer."
+            )
+
+        if len(numeric_predictors) == 0:
+            raise ValueError(
+                f"No numeric predictors available for column '{column}'. "
+                "Regression imputation requires at least one numeric predictor column."
+            )
+
+        return non_missing_data
 
     @to_pandas
     def fit(self, df):
-        if self.column is None:
-            self.column = df.columns[df.isnull().any()].tolist()
-        elif isinstance(self.column, str):
-            self.column = [self.column] 
+        self.target_columns = self._resolve_target_columns(df)
 
-        for col in self.column:
-            missing_mask = df[col].isnull()
-            non_missing_data = df.loc[~missing_mask]
+        for col in self.target_columns:
+            self._validate_target_column(df, col)
             all_predictors = df.columns.drop(col)
-            
-            # Filter to only numeric predictors for regression
             numeric_predictors = [p for p in all_predictors if pd.api.types.is_numeric_dtype(df[p])]
-            
-            if len(numeric_predictors) == 0:
-                raise ValueError(f"No numeric predictors available for column '{col}'. "
-                               "Regression imputation requires at least one numeric predictor column.")
+            non_missing_data = self._validate_training_data(df, col, numeric_predictors)
 
             X_train = self._fill_missing_predictors(non_missing_data[numeric_predictors])
             y_train = non_missing_data[col]
@@ -66,6 +98,13 @@ class RegressionImputer(AHandler):
         
         for col in df.columns:
             if df[col].isnull().any():
+                non_missing = df[col].dropna()
+                if non_missing.empty:
+                    raise ValueError(
+                        f"Predictor column '{col}' has no observed values to fill "
+                        "before regression imputation."
+                    )
+
                 col_dtype = df[col].dtype
                 
                 if self.predictor_strategy == "mean":
@@ -91,18 +130,39 @@ class RegressionImputer(AHandler):
     def transform(self, df: pd.DataFrame) -> pd.DataFrame:
         if not self.estimators:
             raise ValueError("The imputer has not been fitted yet. Call 'fit' first.")
+
+        df_copy = df.copy()
         
         for col, (estimator, numeric_predictors) in self.estimators.items():
-            missing_mask = df[col].isnull()
+            self._validate_target_column(df_copy, col)
+
+            missing_predictors = [p for p in numeric_predictors if p not in df_copy.columns]
+            if missing_predictors:
+                raise ValueError(
+                    f"Predictor column(s) {missing_predictors} not found in the DataFrame."
+                )
+
+            non_numeric_predictors = [
+                p
+                for p in numeric_predictors
+                if not pd.api.types.is_numeric_dtype(df_copy[p])
+            ]
+            if non_numeric_predictors:
+                raise ValueError(
+                    "Regression imputation predictor columns must remain numeric. "
+                    f"Non-numeric predictor column(s): {non_numeric_predictors}."
+                )
+
+            missing_mask = df_copy[col].isnull()
 
             if missing_mask.any():
-                missing_data = df.loc[missing_mask]
+                missing_data = df_copy.loc[missing_mask]
 
                 X_missing = self._fill_missing_predictors(missing_data[numeric_predictors])
 
                 predicted_values = estimator.predict(X_missing)
 
-                df.loc[missing_mask, col] = predicted_values
+                df_copy.loc[missing_mask, col] = predicted_values
 
-        return df
+        return df_copy
     

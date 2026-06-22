@@ -15,6 +15,11 @@ class LinearInterpolationImputerPandas(AHandler):
         self.is_fitted = False
 
     def fit(self, df: pd.DataFrame) -> "LinearInterpolationImputerPandas":
+        if self.column not in df.columns:
+            raise ValueError(f"Column '{self.column}' not found in the DataFrame.")
+        if df.empty:
+            raise ValueError("Cannot fit an imputer on an empty DataFrame.")
+
         self.is_fitted = True
         return self
     
@@ -22,6 +27,8 @@ class LinearInterpolationImputerPandas(AHandler):
         if not self.is_fitted:
             raise RuntimeError("This LinearInterpolationImputer instance is not fitted yet. "
                                "Call 'fit' before calling 'transform'.")
+        if self.column not in df.columns:
+            raise ValueError(f"Column '{self.column}' not found in the DataFrame.")
         
         df[self.column] = df[self.column].interpolate(method=self.method, limit_direction='both')
         return df

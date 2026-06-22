@@ -2,6 +2,34 @@
 
 All notable changes to this project will be documented in this file.
 
+## Unreleased
+
+### Added
+
+- Little's MCAR test, exposed as `detect_mcar(df)` and used by `detect_feature_pattern`, which now reports a three-way label: `MAR_evidence`, `MCAR_consistent`, or `undetermined`.
+- The MAR screen now includes categorical predictors (one-hot encoded) in addition to numeric ones, controllable via `include_categorical`.
+- A `multivariate` option for `detect_feature_pattern` that fits a single joint logistic model over all predictors to catch confounded MAR relationships.
+- `detect_feature_pattern` now forwards `p_value_threshold` and `pseudo_r_squared_threshold`; the (deliberately strong) pseudo R-squared gate is documented and tunable.
+
+### Changed
+
+- `detect_feature_pattern` now returns details as `{"mar_predictors": ..., "mcar_test": ...}` instead of a bare predictor map.
+- `impute_nulls` honors `in_place=True` uniformly across all strategies for pandas; Polars (immutable) warns and returns a new frame.
+- Unknown keyword arguments passed to `impute_nulls` now raise a `UserWarning` instead of being silently dropped.
+- The `auto` imputation strategy detects integer/boolean-coded categorical columns and imputes them with `most_frequent` instead of mean/median.
+- Deprecated `feature`/`feature_name` arguments now emit a `DeprecationWarning` (previously printed).
+- Monotone-pattern detection is now vectorized (a single numpy boolean matrix product instead of an O(N²) Python loop), greatly speeding up wide DataFrames; the Polars engine no longer issues N² separate queries.
+- `fit` no longer overwrites the user's `column`/`columns` argument; resolved columns are stored in a separate `target_columns` attribute, so re-fitting the same handler on a different frame re-resolves correctly.
+- `DataType` is now `Union[pd.DataFrame, "pl.DataFrame"]` (was `Any`), giving the public API a real pandas-or-polars type without requiring Polars at import time.
+
+### Dependencies
+
+- Loosened the core dependency and the `polars`/`ml`/`stats`/`viz`/`all` extras from exact pins to compatible ranges (e.g. `pandas>=2.0,<3`, `scikit-learn>=1.3`) to avoid resolver conflicts for downstream users. Exact pins are kept only in the `test`/`dev` extras.
+
+### Removed
+
+- Removed Dask and PySpark dataframe support. NullSweep now supports pandas by default and Polars through the `polars` extra.
+
 ## [0.6.0] - 2025-08-09
 
 ### Added

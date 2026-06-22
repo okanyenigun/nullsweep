@@ -20,8 +20,6 @@ class MarBasedDetection:
             "logistic": {
                 "pandas": ("nullsweep.patterns.mar.pandas_lr", "MarLRPandas", "stats"),
                 "polars": ("nullsweep.patterns.mar.polars_lr", "MarLRPolars", "stats"),
-                "dask": ("nullsweep.patterns.mar.dask_lr", "MarLRDask", "stats"),
-                "pyspark": ("nullsweep.patterns.mar.spark_lr", "MarLRSpark", "stats"),
             },
         }
 

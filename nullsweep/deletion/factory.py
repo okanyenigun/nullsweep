@@ -15,8 +15,6 @@ class ColumnDeleterFactory:
     _handler_map = {
         "pandas": ("nullsweep.deletion.pandas_engine.column", "ColumnDeleterPandas", "pandas"),
         "polars": ("nullsweep.deletion.polars_engine.column", "ColumnDeleterPolars", "polars"),
-        "dask": ("nullsweep.deletion.dask_engine.column", "ColumnDeleterDask", "dask"),
-        "pyspark": ("nullsweep.deletion.spark_engine.column", "ColumnDeleterSpark", "spark"),
     }
 
     @staticmethod
@@ -29,8 +27,6 @@ class ListWiseDeleterFactory:
     _handler_map = {
         "pandas": ("nullsweep.deletion.pandas_engine.listwise", "ListWiseDeleterPandas", "pandas"),
         "polars": ("nullsweep.deletion.polars_engine.listwise", "ListWiseDeleterPolars", "polars"),
-        "dask": ("nullsweep.deletion.dask_engine.listwise", "ListWiseDeleterDask", "dask"),
-        "pyspark": ("nullsweep.deletion.spark_engine.listwise", "ListWiseDeleterSpark", "spark"),
     }
 
     @staticmethod

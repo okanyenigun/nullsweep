@@ -2,7 +2,7 @@
 
 NullSweep is a Python library designed for detecting and handling patterns of missing data in pandas DataFrames. This tool provides a simple API to identify global missing data patterns across the entire dataset, patterns related to specific features within the dataset, and to impute missing values using various strategies.
 
-It supports **pandas**, **polars**, **dask**, **pyspark** DataFrames.
+It supports **pandas** DataFrames by default and **Polars** DataFrames through the optional Polars extra.
 
 ## Features
 
@@ -20,12 +20,10 @@ Install NullSweep using pip:
 pip install nullsweep
 ```
 
-The default install includes pandas support only. Optional engines and feature groups can be installed with extras:
+The default install includes pandas support only. Optional Polars and feature groups can be installed with extras:
 
 ```bash
 pip install "nullsweep[polars]"
-pip install "nullsweep[dask]"
-pip install "nullsweep[spark]"
 pip install "nullsweep[ml]"     # KNN, MICE, and regression imputers
 pip install "nullsweep[stats]"  # MAR logistic pattern detection
 pip install "nullsweep[viz]"    # missing-value visualizations
@@ -71,7 +69,85 @@ print("Detected Pattern:", pattern)
 print("Details:", details)
 ```
 
-Feature-level detection returns `MAR_evidence` when the configured logistic screen finds an observed predictor association, otherwise `undetermined`. `undetermined` means no MAR evidence was detected by this screen; it does not prove MCAR.
+Feature-level detection returns one of three labels:
+
+- **`MAR_evidence`** — the logistic screen found an association between the feature's missingness and one or more observed predictors. Both numeric and (by default) categorical predictors are screened; categorical columns are one-hot encoded.
+- **`MCAR_consistent`** — no MAR evidence was found and Little's MCAR test (run on the dataset's numeric columns) failed to reject MCAR. This does not *prove* MCAR.
+- **`undetermined`** — no MAR evidence, and MCAR was either rejected or could not be tested (possible MNAR, confounding, or insufficient data).
+
+`details` contains `mar_predictors` (a per-predictor evidence map) and, when run, `mcar_test` (Little's test statistic, degrees of freedom, and p-value).
+
+Useful options:
+
+```python
+# Catch confounded MAR with a single joint model instead of marginal screens
+pattern, details = detect_feature_pattern(df, "A", multivariate=True)
+
+# The pseudo R-squared gate (default 0.2) is deliberately strong and can hide
+# weak-but-real MAR signals. Lower it to increase sensitivity:
+pattern, details = detect_feature_pattern(df, "A", pseudo_r_squared_threshold=0.05)
+
+# Screen numeric predictors only / skip the MCAR step:
+pattern, details = detect_feature_pattern(df, "A", include_categorical=False, run_mcar_test=False)
+```
+
+### Test for MCAR (Little's test)
+
+Run Little's (1988) MCAR test directly on the numeric columns of a DataFrame:
+
+```python
+from nullsweep import detect_mcar
+
+label, details = detect_mcar(df)          # label: MCAR_consistent | not_MCAR | undetermined
+print(label, details["p_value"], details["statistic"], details["df"])
+```
+
+Failing to reject MCAR (`MCAR_consistent`) does not prove the data are MCAR; it only means no MCAR-violating signal was found in the observed-variable means. The MCAR/MAR utilities require the `stats` extra (`pip install "nullsweep[stats]"`).
+
+### Choosing a Strategy (Mechanism → Strategy Guide)
+
+The detection tools above exist so you can pick an imputation strategy that matches **why** values are missing. Imputing without regard to the mechanism is the most common way to silently bias a dataset.
+
+**Recommended workflow**
+
+```python
+import nullsweep as ns
+
+shape, _ = ns.detect_global_pattern(df)            # "univariate" | "monotone" | "non-monotone"
+mechanism, _ = ns.detect_feature_pattern(df, "income")  # "MAR_evidence" | "MCAR_consistent" | "undetermined"
+mcar_label, _ = ns.detect_mcar(df)                 # dataset-level MCAR check
+
+df = ns.impute_nulls(df, column="income", strategy="mice")  # strategy chosen from the tables below
+```
+
+**Mechanism → recommended approach**
+
+| Mechanism (`detect_feature_pattern` / `detect_mcar`) | Why | Recommended `strategy` |
+|---|---|---|
+| **MCAR** (`MCAR_consistent`) | Simple estimates stay unbiased | `mean`/`median` (continuous), `most_frequent` (categorical), `auto`; or `listwise` if only a few rows are affected |
+| **MAR** (`MAR_evidence`) | Must condition on the observed predictors | `mice` (arbitrary patterns), `knn`, or `regression`; avoid plain `mean`/`median` (biased). Add a `flag` column to keep the missingness signal |
+| **MNAR / `undetermined`** | No purely data-driven fix | `flag` (indicator) + domain knowledge, or a `constant` sentinel; treat missingness as a feature. Imputed values here are assumptions — document them |
+
+> `undetermined` means no MAR evidence was found *and* MCAR was rejected or untestable — it may be MNAR or simply under-powered data, so proceed carefully.
+
+**Pattern type → strategy**
+
+| Global pattern (`detect_global_pattern`) | Recommended `strategy` |
+|---|---|
+| **univariate** (one column) | A single-column method: `mean`/`median`/`most_frequent`/`interpolate` |
+| **monotone** (nested drop-out) | `regression` / `mice`; `forwardfill`/`backfill` for time-ordered data |
+| **non-monotone** (arbitrary) | `mice` (designed for arbitrary patterns) or `knn` |
+
+**Data type → strategy** (what `auto` applies per column)
+
+| Column type | Strategy |
+|---|---|
+| Continuous | `mean` (symmetric) / `median` (skewed); `interpolate` when time-ordered |
+| Categorical (including integer codes) | `most_frequent` / `least_frequent` / `constant` |
+| Datetime / ordered | `interpolate` / `forwardfill` / `backfill` |
+| Column mostly missing | `delete_column` (via `threshold`) |
+
+When in doubt, `strategy="auto"` applies the data-type rules above on a per-column basis.
 
 ### Impute Missing Values
 
@@ -81,21 +157,23 @@ To handle missing values in a pandas DataFrame, the `impute_nulls` function offe
 
 - **Deletion-Based Strategies**:
 
-  - **`delete_column`**: Removes columns that meet certain criteria for missing values (e.g., columns with any or a threshold of missing values).
-  - **`listwise`**: Deletes rows with missing values based on specified thresholds.
+  - **`delete_column`**: Removes explicit columns, columns with any missing values by default, or columns whose missing count/proportion is greater than or equal to `threshold`.
+  - **`listwise`**: Deletes rows whose missing count/proportion is greater than or equal to `threshold`.
 
 - **Flagging Strategy**:
 
-  - **`flag`**: Creates binary indicator columns to flag the presence of missing values.
+  - **`flag`**: Creates binary indicator columns for missing values. By default, `column=None` flags only columns that contain missing values; pass `include_all_columns=True` to flag every column.
 
 - **Nearest Neighbors Strategies**:
 
-  - **`knn`**: Uses K-Nearest Neighbors imputation to estimate missing values based on similarity to other data points.
+  - **`knn`**: Uses K-Nearest Neighbors imputation on numeric columns. When a target column is specified, complete numeric predictor columns are still used as context, but only the requested target column is written back.
 
 - **Multivariate Strategies**:
 
-  - **`mice`**: Performs multiple imputation using chained equations (MICE) to estimate missing values.
-  - **`regression`**: Uses regression-based imputation where missing values are predicted using regression models fitted on non-missing data.
+  - **`mice`**: Performs multiple imputation using chained equations (MICE) on numeric columns. When a target column is specified, complete numeric predictor columns are still used as context, but only the requested target column is written back.
+  - **`regression`**: Uses regression-based imputation for numeric target columns, where missing values are predicted using regression models fitted on non-missing data and numeric predictors.
+
+KNN and MICE reject non-numeric target columns. Encode categorical features first, or use a categorical imputation strategy such as `most_frequent`, `least_frequent`, or `constant`.
 
 - **Continuous Features**:
 
@@ -122,7 +200,7 @@ To handle missing values in a pandas DataFrame, the `impute_nulls` function offe
   - **`backfill`**: Fills missing values with the next non-missing value in a backward direction.
 
 - **Automatic Strategy Detection**:
-  - **`auto`**: Automatically determines the best strategy for each column based on its data type and characteristics.
+  - **`auto`**: Automatically determines the best strategy for each column based on its data type and characteristics. Continuous columns use interpolation only when they have a datetime/timedelta index, unless ordered interpolation is explicitly enabled. Numeric columns that look like integer/boolean category codes (few, repeating distinct whole-number values) are imputed with `most_frequent` instead of mean/median; disable this with `strategy_params={"detect_numeric_categorical": False}`.
 
 ---
 
@@ -144,6 +222,9 @@ To handle missing values in a pandas DataFrame, the `impute_nulls` function offe
   Additional parameters to configure the imputation strategy. Examples include:
 
   - For `interpolate`: `{"method": "linear", "order": 2}` to specify a polynomial interpolation.
+  - For `auto`: `{"allow_ordered_interpolation": True}` to allow continuous columns with a monotonic non-temporal index to use interpolation when missing values are sparse, or `{"detect_numeric_categorical": False}` to disable treating integer/boolean-coded numeric columns as categorical.
+  - For `delete_column` and `listwise`: pass `threshold` directly, such as `threshold=0.5`. Float thresholds are missing-value proportions, integer thresholds are missing-value counts, and equality is deleted.
+  - For `flag`: pass `include_all_columns=True` directly to create always-zero indicators for complete columns too.
   - For `constant`: `{"fill_value": 0}` for numeric columns or `"missing"` for categorical columns.
 
 - **`in_place`** _(bool)_:  
@@ -188,11 +269,11 @@ df = ns.impute_nulls(df, column=['Age', 'Gender'], strategy="flag")
 
 ### Visualize Missing Values
 
-Options: 'heatmap', 'correlation', 'percentage', 'matrix', 'dendogram', 'upset_plot', 'pair', 'wordcloud', 'histogram'
+Options: 'heatmap', 'correlation', 'percentage', 'matrix', 'dendrogram', 'dendogram', 'upset_plot', 'pair', 'wordcloud', 'histogram'
 
 ```python
 
-figure = ns.plot_missing_values(df, "heatmap")
+figure = ns.plot_missing_values(df, "heatmap", figsize=(8, 4), cmap="magma")
 ```
 
 ## Contributing

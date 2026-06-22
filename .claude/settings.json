@@ -1,0 +1,18 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(.venv/bin/python -m pytest tests/test_pattern_mcar_little.py tests/test_pattern_mar_categorical.py tests/test_api_feature_three_way.py -q)",
+      "Bash(.venv/bin/python -c ' *)",
+      "Bash(.venv/bin/python -m pytest tests/test_pattern_monotone_service.py tests/test_pattern_df.py -q)",
+      "Bash(.venv/bin/python -m pytest tests/test_pattern_monotone_vectorized.py -q)",
+      "Bash(.venv/bin/python -c \"import nullsweep; print\\('import OK', nullsweep.__version__\\)\")",
+      "Bash(.venv/bin/python -c \"import importlib.metadata as m; d=m.distribution\\('nullsweep'\\); print\\('metadata path:', d._path\\)\")",
+      "Bash(.venv/bin/python -c \"import nullsweep, importlib.metadata as m; print\\('import OK', nullsweep.__version__\\); print\\('metadata version:', m.version\\('nullsweep'\\)\\)\")",
+      "Bash(.venv/bin/python -c \"import pyright\")",
+      "Bash(npx --no-install pyright --version)",
+      "Bash(pyright nullsweep *)",
+      "Read(//tmp/**)",
+      "Bash(.venv/bin/python -m pytest tests/test_no_fit_mutation.py -q)"
+    ]
+  }
+}

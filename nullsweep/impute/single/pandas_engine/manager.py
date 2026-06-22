@@ -31,11 +31,23 @@ class SingleImputationPandas:
             raise TypeError("`impute_strategy` must be a string.")
         
         self.column = column
+        self.target_columns = None
         self.impute_strategy = impute_strategy
         self.fill_value = fill_value
-        self.strategy_params = strategy_params or {}
-        self.imputers = {} 
-        self._decider = strategy_decider()
+        self.strategy_params = dict(strategy_params or {})
+        allow_ordered_interpolation = self.strategy_params.pop(
+            "allow_ordered_interpolation",
+            False
+        )
+        detect_numeric_categorical = self.strategy_params.pop(
+            "detect_numeric_categorical",
+            True
+        )
+        self.imputers = {}
+        self._decider = strategy_decider(
+            allow_ordered_interpolation=allow_ordered_interpolation,
+            detect_numeric_categorical=detect_numeric_categorical,
+        )
         self._imputers = {
             "continuous": {
                 "mean": SimpleImputerWrapper,
@@ -61,8 +73,8 @@ class SingleImputationPandas:
         }
 
     def fit(self, df: pd.DataFrame) -> "SingleImputationPandas":
-        self.column = self._determine_columns(df)
-        for col in self.column:
+        self.target_columns = self._determine_columns(df)
+        for col in self.target_columns:
             # Determine strategy if "auto"
             strategy = self.impute_strategy
             if strategy == "auto" or strategy is None:
@@ -82,7 +94,7 @@ class SingleImputationPandas:
             raise RuntimeError("This SingleImputationWrapper instance is not fitted yet. "
                                "Call 'fit' before calling 'transform'.")
 
-        for col in self.column:
+        for col in self.target_columns:
             df = self.imputers[col].transform(df)
 
         return df
@@ -100,6 +112,8 @@ class SingleImputationPandas:
             return df.columns[df.isnull().any()].tolist()
         elif isinstance(self.column, str):
             # Single column provided as a string
+            if self.column not in df.columns:
+                raise ValueError(f"Column '{self.column}' not found in the DataFrame.")
             return [self.column]
         elif isinstance(self.column, Iterable):
             # List of columns

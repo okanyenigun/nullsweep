@@ -12,8 +12,8 @@ class ListWiseDeleterPandas(AHandler):
         """
         Args:
             threshold (Union[float, int], optional): The threshold for the number of missing values in each row. 
-                If an integer, the row will be deleted if it has more than `threshold` missing values. 
-                If a float, the row will be deleted if it has more than `threshold` proportion of missing values. 
+                If an integer, the row will be deleted if it has at least `threshold` missing values.
+                If a float, the row will be deleted if it has at least `threshold` proportion of missing values.
                 Defaults to 0.5.
             column (Optional[Union[str, List[str]]], optional): Specific column(s) to consider for missing values.
                 If None, considers all columns. Defaults to None.
