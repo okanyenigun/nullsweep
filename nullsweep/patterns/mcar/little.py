@@ -22,22 +22,10 @@ Notes / assumptions:
 """
 
 import numpy as np
+from scipy import stats
 from typing import Any, Dict
-from ...config import DataType, get_dataframe_engine
-from ...utils.optional import import_optional_module
-
-
-MCAR_CONSISTENT = "MCAR_consistent"
-NOT_MCAR = "not_MCAR"
-UNDETERMINED = "undetermined"
-
-
-def _numeric_pandas(df: DataType):
-    """Return the numeric columns of df as a pandas DataFrame (Polars converted)."""
-    engine = get_dataframe_engine(df)
-    if engine == "polars":
-        df = df.to_pandas()
-    return df.select_dtypes(include=[np.number])
+from ...config import DataType
+from ...utils.decorators import to_pandas
 
 
 def _em_mvn(data: np.ndarray, max_iter: int, tol: float, ridge: float):
@@ -96,6 +84,7 @@ def _em_mvn(data: np.ndarray, max_iter: int, tol: float, ridge: float):
     return mu, sigma
 
 
+@to_pandas
 def little_mcar_test(
     df: DataType,
     alpha: float = 0.05,
@@ -119,16 +108,14 @@ def little_mcar_test(
         ``reject_mcar``, ``n_patterns``, ``n_variables``, ``alpha``,
         ``applicable``, and ``message``.
     """
-    stats = import_optional_module("scipy.stats", "stats", "MCAR testing (Little's test)")
-
-    numeric = _numeric_pandas(df)
+    numeric = df.select_dtypes(include=[np.number])
     numeric = numeric.dropna(axis=1, how="all")
     keep = [c for c in numeric.columns if numeric[c].dropna().nunique() > 1]
     numeric = numeric[keep]
     p = numeric.shape[1]
 
     result: Dict[str, Any] = {
-        "label": UNDETERMINED,
+        "label": "undetermined",
         "statistic": None,
         "df": None,
         "p_value": None,
@@ -151,11 +138,15 @@ def little_mcar_test(
     n = data.shape[0]
 
     if np.isnan(data).sum() == 0:
-        result["message"] = "No missing values in numeric columns; MCAR test is not applicable."
+        result["message"] = (
+            "No missing values in numeric columns; MCAR test is not applicable."
+        )
         return result
 
     if n < p + 1:
-        result["message"] = "Not enough rows to estimate the multivariate-normal parameters."
+        result["message"] = (
+            "Not enough rows to estimate the multivariate-normal parameters."
+        )
         return result
 
     mu, sigma = _em_mvn(data, max_iter=max_iter, tol=tol, ridge=ridge)
@@ -189,7 +180,7 @@ def little_mcar_test(
 
     result.update(
         {
-            "label": NOT_MCAR if reject else MCAR_CONSISTENT,
+            "label": "NOT_MCAR" if reject else "MCAR_consistent",
             "statistic": float(d2),
             "df": int(dof),
             "p_value": p_value,

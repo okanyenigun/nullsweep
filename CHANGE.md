@@ -24,11 +24,12 @@ All notable changes to this project will be documented in this file.
 
 ### Dependencies
 
-- Loosened the core dependency and the `polars`/`ml`/`stats`/`viz`/`all` extras from exact pins to compatible ranges (e.g. `pandas>=2.0,<3`, `scikit-learn>=1.3`) to avoid resolver conflicts for downstream users. Exact pins are kept only in the `test`/`dev` extras.
+- NullSweep is now a single, batteries-included install: pandas, Polars, the ML (`scikit-learn`), statistics (`numpy`/`scipy`/`statsmodels`), and visualization (`matplotlib`/`seaborn`/`missingno`/`upsetplot`/`wordcloud`) stacks are all core dependencies (compatible ranges). The per-feature `polars`/`ml`/`stats`/`viz`/`all` extras have been removed; only a `dev` extra (test/build/publish tooling) remains.
 
 ### Removed
 
-- Removed Dask and PySpark dataframe support. NullSweep now supports pandas by default and Polars through the `polars` extra.
+- Removed Dask and PySpark dataframe support. NullSweep now supports pandas and Polars, both installed by default.
+- Removed the optional-dependency extras (`polars`, `ml`, `stats`, `viz`, `all`); their libraries are now always installed.
 
 ## [0.6.0] - 2025-08-09
 

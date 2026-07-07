@@ -57,3 +57,8 @@ sil.py
 legacy
 notes.txt
 datasets
+
+settings.json
+blog.md
+PACKAGE_OVERVIEW.md
+.claude/settings.json

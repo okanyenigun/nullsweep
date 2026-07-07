@@ -1,17 +1,15 @@
+from ..config import DataType, dispatch_on_frame
 from ..utils.optional import import_optional_class
 
 
 class MissingIndicatorFactory:
 
-    _handler_map = {
-        "pandas": ("nullsweep.flag.pandas_engine.indicator", "MissingIndicatorPandas", "pandas"),
-        "polars": ("nullsweep.flag.polars_engine.indicator", "MissingIndicatorPolars", "polars"),
-    }
+    _PANDAS = ("nullsweep.flag.pandas_engine.indicator", "MissingIndicatorPandas", "pandas")
+    _POLARS = ("nullsweep.flag.polars_engine.indicator", "MissingIndicatorPolars", "polars")
 
     @staticmethod
-    def get_handler(data_engine: str):
-        if data_engine not in MissingIndicatorFactory._handler_map:
-            raise ValueError(f"Unsupported data engine. Choose from {list(MissingIndicatorFactory._handler_map.keys())}. Sent: {data_engine}")
-
-        module_path, class_name, extra = MissingIndicatorFactory._handler_map[data_engine]
+    def get_handler(df: DataType):
+        module_path, class_name, extra = dispatch_on_frame(
+            df, pandas=MissingIndicatorFactory._PANDAS, polars=MissingIndicatorFactory._POLARS
+        )
         return import_optional_class(module_path, class_name, extra, "Missing indicator")

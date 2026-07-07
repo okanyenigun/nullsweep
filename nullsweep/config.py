@@ -1,5 +1,17 @@
 import pandas as pd
-from typing import TYPE_CHECKING, Any, TypeAlias, Union
+import polars as pl
+from typing import TYPE_CHECKING, Any, TypeAlias, TypeVar, Union
+
+DataType: TypeAlias = Union[pd.DataFrame, pl.DataFrame]
+
+
+def get_engine(df: DataType) -> str:
+    if isinstance(df, pd.DataFrame):
+        return "pandas"
+    if isinstance(df, pl.DataFrame):
+        return "polars"
+    raise TypeError(f"{UNSUPPORTED_FRAME_MESSAGE} Sent: {type(df)}")
+
 
 if TYPE_CHECKING:
     # Imported for type checking only so that importing NullSweep never requires
@@ -11,34 +23,56 @@ if TYPE_CHECKING:
 # A NullSweep operation accepts a pandas DataFrame (always available) or a Polars
 # DataFrame (optional `polars` extra). Expressing this union — rather than `Any` —
 # gives users and IDEs the real "pandas-or-polars" contract.
-DataType: TypeAlias = Union[pd.DataFrame, "pl.DataFrame"]
 
 
-def get_dataframe_engine(df: Any) -> str:
+T = TypeVar("T")
+
+UNSUPPORTED_FRAME_MESSAGE = (
+    "Unsupported data type. Please provide a pandas DataFrame or install "
+    "the `polars` optional extra for Polars dataframes."
+)
+
+
+def is_polars_dataframe(df: Any) -> bool:
     """
-    Return the dataframe engine name used by NullSweep's factories.
+    Return True if ``df`` is a Polars DataFrame.
 
-    Pandas is the default and only required engine. Polars is optional and
-    loaded lazily when a matching object is used.
+    Polars is imported only when ``df`` is not a pandas DataFrame, so importing
+    NullSweep — or running it in a pandas-only install — never requires Polars.
     """
     if isinstance(df, pd.DataFrame):
-        return "pandas"
+        return False
+    try:
+        import polars as pl
+    except ModuleNotFoundError:
+        return False
+    return isinstance(df, pl.DataFrame)
 
-    module_root = type(df).__module__.split(".")[0]
 
-    if module_root == "polars":
-        return "polars"
+def dispatch_on_frame(df: Any, *, pandas: T, polars: T) -> T:
+    """
+    Select the pandas- or Polars-specific value for ``df``.
 
-    raise TypeError(
-        "Unsupported data type. Please provide a pandas DataFrame or install "
-        "the `polars` optional extra for Polars dataframes. "
-        f"Sent: {type(df)}"
-    )
+    Returns ``pandas`` for a pandas DataFrame, ``polars`` for a Polars DataFrame,
+    and raises ``TypeError`` for anything else. This is how NullSweep picks a
+    backend implementation without carrying an "engine" string around.
+    """
+    if isinstance(df, pd.DataFrame):
+        return pandas
+    if is_polars_dataframe(df):
+        return polars
+    raise TypeError(f"{UNSUPPORTED_FRAME_MESSAGE} Sent: {type(df)}")
+
+
+def ensure_supported_frame(df: Any) -> None:
+    """
+    Raise ``TypeError`` unless ``df`` is a pandas or Polars DataFrame.
+
+    Use at API boundaries to fail fast with a clear message before touching
+    ``df``'s attributes.
+    """
+    dispatch_on_frame(df, pandas=None, polars=None)
 
 
 def is_supported_dataframe(df: Any) -> bool:
-    try:
-        get_dataframe_engine(df)
-    except TypeError:
-        return False
-    return True
+    return isinstance(df, pd.DataFrame) or is_polars_dataframe(df)

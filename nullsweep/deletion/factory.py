@@ -1,34 +1,29 @@
 from ..bases.handler import AHandler
+from ..config import DataType, dispatch_on_frame
 from ..utils.optional import import_optional_class
-
-
-def _load_handler(handler_map, data_engine: str, feature: str):
-    if data_engine not in handler_map:
-        raise ValueError(f"Unsupported data engine. Choose from {list(handler_map.keys())}. Sent: {data_engine}")
-
-    module_path, class_name, extra = handler_map[data_engine]
-    return import_optional_class(module_path, class_name, extra, feature)
 
 
 class ColumnDeleterFactory:
 
-    _handler_map = {
-        "pandas": ("nullsweep.deletion.pandas_engine.column", "ColumnDeleterPandas", "pandas"),
-        "polars": ("nullsweep.deletion.polars_engine.column", "ColumnDeleterPolars", "polars"),
-    }
+    _PANDAS = ("nullsweep.deletion.pandas_engine.column", "ColumnDeleterPandas", "pandas")
+    _POLARS = ("nullsweep.deletion.polars_engine.column", "ColumnDeleterPolars", "polars")
 
     @staticmethod
-    def get_handler(data_engine: str) -> AHandler:
-        return _load_handler(ColumnDeleterFactory._handler_map, data_engine, "Column deletion")
-    
+    def get_handler(df: DataType) -> AHandler:
+        module_path, class_name, extra = dispatch_on_frame(
+            df, pandas=ColumnDeleterFactory._PANDAS, polars=ColumnDeleterFactory._POLARS
+        )
+        return import_optional_class(module_path, class_name, extra, "Column deletion")
+
 
 class ListWiseDeleterFactory:
 
-    _handler_map = {
-        "pandas": ("nullsweep.deletion.pandas_engine.listwise", "ListWiseDeleterPandas", "pandas"),
-        "polars": ("nullsweep.deletion.polars_engine.listwise", "ListWiseDeleterPolars", "polars"),
-    }
+    _PANDAS = ("nullsweep.deletion.pandas_engine.listwise", "ListWiseDeleterPandas", "pandas")
+    _POLARS = ("nullsweep.deletion.polars_engine.listwise", "ListWiseDeleterPolars", "polars")
 
     @staticmethod
-    def get_handler(data_engine: str) -> AHandler:
-        return _load_handler(ListWiseDeleterFactory._handler_map, data_engine, "Listwise deletion")
+    def get_handler(df: DataType) -> AHandler:
+        module_path, class_name, extra = dispatch_on_frame(
+            df, pandas=ListWiseDeleterFactory._PANDAS, polars=ListWiseDeleterFactory._POLARS
+        )
+        return import_optional_class(module_path, class_name, extra, "Listwise deletion")

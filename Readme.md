@@ -20,15 +20,9 @@ Install NullSweep using pip:
 pip install nullsweep
 ```
 
-The default install includes pandas support only. Optional Polars and feature groups can be installed with extras:
-
-```bash
-pip install "nullsweep[polars]"
-pip install "nullsweep[ml]"     # KNN, MICE, and regression imputers
-pip install "nullsweep[stats]"  # MAR logistic pattern detection
-pip install "nullsweep[viz]"    # missing-value visualizations
-pip install "nullsweep[all]"
-```
+That single install is batteries-included: pandas **and** Polars support, the
+KNN/MICE/regression imputers, the MAR/MCAR statistical tests, and the
+missing-value visualizations all come with it — there are no extras to remember.
 
 ## Usage
 
@@ -102,7 +96,7 @@ label, details = detect_mcar(df)          # label: MCAR_consistent | not_MCAR | 
 print(label, details["p_value"], details["statistic"], details["df"])
 ```
 
-Failing to reject MCAR (`MCAR_consistent`) does not prove the data are MCAR; it only means no MCAR-violating signal was found in the observed-variable means. The MCAR/MAR utilities require the `stats` extra (`pip install "nullsweep[stats]"`).
+Failing to reject MCAR (`MCAR_consistent`) does not prove the data are MCAR; it only means no MCAR-violating signal was found in the observed-variable means.
 
 ### Choosing a Strategy (Mechanism → Strategy Guide)
 
