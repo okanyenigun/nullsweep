@@ -1,5 +1,240 @@
 import pandas as pd
 import numpy as np
+from typing import Literal
+
+
+def _to_engine(df: pd.DataFrame, engine: str) -> object:
+    if engine == "polars":
+        import polars as pl
+        return pl.from_pandas(df)
+    return df
+
+
+def make_univariate_missing_df(
+    engine: Literal["pandas", "polars"] = "pandas",
+) -> object:
+    """
+    DataFrame where **only one column** (``C``) has missing values.
+
+    detect_global_pattern → ``"univariate"``
+    """
+    df = pd.DataFrame(
+        {
+            "A": [1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0, 8.0, 9.0, 10.0],
+            "B": [10.0, 20.0, 30.0, 40.0, 50.0, 60.0, 70.0, 80.0, 90.0, 100.0],
+            "C": [1.0, np.nan, 3.0, np.nan, 5.0, np.nan, 7.0, 8.0, 9.0, 10.0],
+            "D": [5.0, 6.0, 7.0, 8.0, 9.0, 10.0, 11.0, 12.0, 13.0, 14.0],
+        }
+    )
+    return _to_engine(df, engine)
+
+
+def make_monotone_missing_df(
+    engine: Literal["pandas", "polars"] = "pandas",
+) -> object:
+    """
+    DataFrame with a strict monotone chain: missing(A) ⊆ missing(B) ⊆ missing(C).
+
+    Row 0 → A, B, C all missing.
+    Row 1 → only B, C missing.
+    Row 2 → only C missing.
+    Rows 3-9 → no missing values.
+
+    detect_global_pattern → ``"monotone"``
+    """
+    df = pd.DataFrame(
+        {
+            "A": [np.nan, 1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0, 8.0, 9.0],
+            "B": [np.nan, np.nan, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0, 8.0, 9.0],
+            "C": [np.nan, np.nan, np.nan, 3.0, 4.0, 5.0, 6.0, 7.0, 8.0, 9.0],
+            "D": [10.0, 11.0, 12.0, 13.0, 14.0, 15.0, 16.0, 17.0, 18.0, 19.0],
+        }
+    )
+    return _to_engine(df, engine)
+
+
+def make_non_monotone_missing_df(
+    engine: Literal["pandas", "polars"] = "pandas",
+) -> object:
+    """
+    DataFrame where multiple columns have missing values that **cross** each
+    other — no column's missing set is a subset of another's.
+
+    Row 0 → A missing, B observed.
+    Row 1 → A observed, B missing.
+    Row 2 → C missing, A and B observed.
+
+    detect_global_pattern → ``"non-monotone"``
+    """
+    df = pd.DataFrame(
+        {
+            "A": [np.nan, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0, 8.0, 9.0, 10.0],
+            "B": [1.0, np.nan, 3.0, 4.0, 5.0, 6.0, 7.0, 8.0, 9.0, 10.0],
+            "C": [1.0, 2.0, np.nan, 4.0, 5.0, 6.0, 7.0, 8.0, 9.0, 10.0],
+            "D": [10.0, 11.0, 12.0, 13.0, 14.0, 15.0, 16.0, 17.0, 18.0, 19.0],
+        }
+    )
+    return _to_engine(df, engine)
+
+
+def make_mar_evidence_df(
+    engine: Literal["pandas", "polars"] = "pandas",
+    n: int = 500,
+    seed: int = 0,
+) -> object:
+    """
+    The missingness of ``target`` is strongly driven by the observed column
+    ``driver``: rows with a large ``driver`` are far more likely to have
+    ``target`` missing. The MAR screen regresses the missingness indicator on
+    the other columns and finds a significant, well-fitting predictor.
+
+    Intended feature: ``"target"``.
+    detect_feature_pattern(df, "target") → ``"MAR_evidence"``
+    """
+    rng = np.random.RandomState(seed)
+
+    driver = rng.normal(0.0, 1.0, size=n)
+    context = rng.normal(5.0, 2.0, size=n)  # unrelated numeric column
+    target = rng.normal(100.0, 15.0, size=n)
+
+    # Missingness probability rises steeply with the (standardized) driver, so
+    # the relationship is strong but not perfectly separable.
+    z = 2.5 * (driver - driver.mean()) / driver.std()
+    prob_missing = 1.0 / (1.0 + np.exp(-z))
+    missing = rng.random(size=n) < prob_missing
+
+    target = target.copy()
+    target[missing] = np.nan
+
+    df = pd.DataFrame({"driver": driver, "context": context, "target": target})
+    return _to_engine(df, engine)
+
+
+def make_mcar_consistent_df(
+    engine: Literal["pandas", "polars"] = "pandas",
+    n: int = 500,
+    seed: int = 0,
+) -> object:
+    """
+    The missingness of ``target`` is completely random and unrelated to any
+    other column. The MAR screen finds no predictor, and Little's MCAR test —
+    run over the two fully observed numeric columns plus ``target`` — fails to
+    reject the MCAR null.
+
+    Intended feature: ``"target"``.
+    detect_feature_pattern(df, "target") → ``"MCAR_consistent"``
+    """
+    rng = np.random.RandomState(seed)
+
+    feature_a = rng.normal(0.0, 1.0, size=n)
+    feature_b = rng.normal(10.0, 3.0, size=n)
+    target = rng.normal(50.0, 8.0, size=n)
+
+    # Missingness independent of every column (coin flip).
+    missing = rng.random(size=n) < 0.3
+    target = target.copy()
+    target[missing] = np.nan
+
+    df = pd.DataFrame({"feature_a": feature_a, "feature_b": feature_b, "target": target})
+    return _to_engine(df, engine)
+
+
+def make_undetermined_df(
+    engine: Literal["pandas", "polars"] = "pandas",
+    n: int = 300,
+    seed: int = 0,
+) -> object:
+    """
+    The missingness of ``target`` is unrelated to the observed columns (so the
+    MAR screen finds nothing), but there is only a single numeric column, so
+    Little's MCAR test cannot run (it needs at least two numeric columns with
+    variance). With no MAR evidence and no usable MCAR test, the mechanism
+    cannot be classified.
+
+    Intended feature: ``"target"``.
+    detect_feature_pattern(df, "target") → ``"undetermined"``
+    """
+    rng = np.random.RandomState(seed)
+
+    target = rng.normal(0.0, 1.0, size=n)
+    group = rng.choice(["A", "B", "C"], size=n)      # categorical, unrelated
+    region = rng.choice(["north", "south"], size=n)  # categorical, unrelated
+
+    # Missingness independent of the categorical columns.
+    missing = rng.random(size=n) < 0.3
+    target = target.copy()
+    target[missing] = np.nan
+
+    df = pd.DataFrame({"target": target, "group": group, "region": region})
+    return _to_engine(df, engine)
+
+
+def make_impute_demo_df(
+    engine: Literal["pandas", "polars"] = "pandas",
+) -> object:
+    """
+    A small mixed-type DataFrame with missing values in every column, built for
+    demonstrating ``impute_nulls`` across strategies:
+
+    - three numeric columns (``age``, ``income``, ``score``) — usable by the
+      statistical (``mean``/``median``), directional (``interpolate``/
+      ``backfill``/``forwardfill``) and multivariate (``knn``/``mice``/
+      ``regression``) strategies;
+    - two categorical columns (``category``, ``city``) — usable by
+      ``most_frequent``/``least_frequent``/``constant`` and the directional fills.
+
+    Ten rows, fully deterministic (no randomness) so results are reproducible.
+    """
+    df = pd.DataFrame(
+        {
+            "age": [25.0, np.nan, 32.0, 40.0, np.nan, 28.0, 55.0, 33.0, np.nan, 47.0],
+            "income": [50000.0, 62000.0, np.nan, 81000.0, 59000.0, np.nan, 95000.0, 70000.0, 66000.0, np.nan],
+            "score": [0.80, 0.62, 0.91, np.nan, 0.70, 0.55, np.nan, 0.85, 0.66, 0.74],
+            "category": ["A", "B", np.nan, "A", "C", "B", np.nan, "A", "B", "C"],
+            "city": ["NY", np.nan, "LA", "SF", "NY", np.nan, "LA", "SF", "NY", "LA"],
+        }
+    )
+    return _to_engine(df, engine)
+
+
+def make_viz_demo_df(
+    engine: Literal["pandas", "polars"] = "pandas",
+    n: int = 60,
+    seed: int = 7,
+) -> object:
+    """
+    A 60-row mixed-type DataFrame with **structured** missingness, built for
+    demonstrating ``plot_missing_values``. The missingness is deliberately not
+    uniform so the visualizations reveal real structure:
+
+    - ``income`` goes missing whenever ``age`` is missing (plus a little on its
+      own), so their gaps are strongly correlated — visible as a bright cell in
+      the correlation plot and a tight cluster in the dendrogram;
+    - ``age`` (~20%), ``score`` (~15%), ``category`` (~10%) and ``city`` (~5%)
+      carry progressively lighter, independent missingness.
+
+    Deterministic given ``seed``.
+    """
+    rng = np.random.RandomState(seed)
+
+    df = pd.DataFrame(
+        {
+            "age": rng.normal(40, 12, n),
+            "income": rng.normal(60000, 15000, n),
+            "score": rng.uniform(0, 1, n),
+            "category": rng.choice(list("ABCD"), n),
+            "city": rng.choice(["NY", "LA", "SF", "CHI"], n),
+        }
+    )
+
+    df.loc[rng.rand(n) < 0.2, "age"] = np.nan
+    df.loc[df["age"].isna() | (rng.rand(n) < 0.1), "income"] = np.nan
+    df.loc[rng.rand(n) < 0.15, "score"] = np.nan
+    df.loc[rng.rand(n) < 0.10, "category"] = np.nan
+    df.loc[rng.rand(n) < 0.05, "city"] = np.nan
+
+    return _to_engine(df, engine)
+
 
 class Dummy:
 

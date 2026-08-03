@@ -7,6 +7,7 @@ __pycache__/
 .Python
 env/
 venv/
+.venv/
 build/
 develop-eggs/
 dist/
@@ -56,3 +57,13 @@ sil.py
 legacy
 notes.txt
 datasets
+
+settings.json
+blog.md
+PACKAGE_OVERVIEW.md
+.claude/settings.json
+
+.claude/
+docs/
+uv.lock
+.env

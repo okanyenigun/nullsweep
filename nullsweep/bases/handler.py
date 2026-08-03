@@ -3,6 +3,9 @@ from abc import ABC, abstractmethod
 
 
 class AHandler(ABC):
+    """
+    An abstract base class for handlers that perform operations on pandas DataFrames.
+    """
 
     @abstractmethod
     def fit(self, df: pd.DataFrame):
@@ -25,6 +28,7 @@ class AHandler(ABC):
         Returns:
             pd.DataFrame: The transformed DataFrame.
         """
+        pass
 
     def fit_transform(self, df: pd.DataFrame) -> pd.DataFrame:
         """
