@@ -22,6 +22,7 @@ Notes / assumptions:
 """
 
 import numpy as np
+import pandas as pd
 from scipy import stats
 from typing import Any, Dict
 from ...config import DataType
@@ -108,6 +109,26 @@ def little_mcar_test(
         ``reject_mcar``, ``n_patterns``, ``n_variables``, ``alpha``,
         ``applicable``, and ``message``.
     """
+    if not isinstance(df, pd.DataFrame):
+        raise TypeError(
+            f"Expected a pandas or Polars DataFrame, got {type(df).__name__}."
+        )
+    if isinstance(alpha, bool) or not isinstance(alpha, (int, float)):
+        raise TypeError("'alpha' must be a numeric value.")
+    if not (0 < alpha < 1):
+        raise ValueError("'alpha' must be in the range (0, 1).")
+    if isinstance(max_iter, bool) or not isinstance(max_iter, int):
+        raise TypeError("'max_iter' must be a positive integer.")
+    if max_iter <= 0:
+        raise ValueError("'max_iter' must be a positive integer.")
+    if isinstance(tol, bool) or not isinstance(tol, (int, float)):
+        raise TypeError("'tol' must be a positive numeric value.")
+    if tol <= 0:
+        raise ValueError("'tol' must be a positive numeric value.")
+    if isinstance(ridge, bool) or not isinstance(ridge, (int, float)):
+        raise TypeError("'ridge' must be a non-negative numeric value.")
+    if ridge < 0:
+        raise ValueError("'ridge' must be non-negative.")
     numeric = df.select_dtypes(include=[np.number])
     numeric = numeric.dropna(axis=1, how="all")
     keep = [c for c in numeric.columns if numeric[c].dropna().nunique() > 1]

@@ -12,6 +12,9 @@ from .utils.structs import Structs
 
 
 class ImputeFactory:
+    """
+    Factory class to create imputers based on the specified strategy.
+    """
 
     def __init__(self):
         self._methods = {
@@ -33,27 +36,58 @@ class ImputeFactory:
         }
 
     def create_imputer(
-            self,
-            strategy: str,
-            df: DataType,
-            column: Optional[Union[Iterable, str]],
-            fill_value: Optional[Any],
-            strategy_params: Optional[Dict[str, Any]],
-            **kwargs
-            ) -> AHandler:
+        self,
+        strategy: str,
+        df: DataType,
+        column: Optional[Union[Iterable, str]],
+        fill_value: Optional[Any],
+        strategy_params: Optional[Dict[str, Any]],
+        **kwargs,
+    ) -> AHandler:
+        """
+        Create an imputer based on the specified strategy.
 
+        Args:
+            strategy (str): The imputation strategy to use.
+            df (DataType): The DataFrame on which to perform imputation.
+            column (Optional[Union[Iterable, str]]): The column(s) to impute.
+            fill_value (Optional[Any]): The value to use for imputation when strategy is 'constant'.
+            strategy_params (Optional[Dict[str, Any]]): Additional parameters for the imputer.
+
+        Raises:
+            TypeError: If 'strategy' is not a string.
+            ValueError: If 'strategy' is an empty string.
+            TypeError: If 'strategy_params' is not a dict or None.
+            RuntimeError: If the specified strategy is not supported.
+
+        Returns:
+            AHandler: The imputer instance based on the specified strategy.
+        """
+        if not isinstance(strategy, str):
+            raise TypeError(
+                f"'strategy' must be a string, got {type(strategy).__name__}."
+            )
+        if not strategy.strip():
+            raise ValueError("'strategy' must not be an empty string.")
+        if strategy_params is not None and not isinstance(strategy_params, dict):
+            raise TypeError(
+                f"'strategy_params' must be a dict or None, got "
+                f"{type(strategy_params).__name__}."
+            )
         if strategy not in self._methods:
-            raise RuntimeError(f"Unsupported strategy '{strategy}'."
-                               f"Supported strategies are: {list(self._methods.keys())}")
+            raise RuntimeError(
+                f"Unsupported strategy '{strategy}'."
+                f"Supported strategies are: {list(self._methods.keys())}"
+            )
 
-        operator_factory = self._methods[strategy]
+        operator_factory = self._methods[strategy]()
         operator_class = operator_factory.get_handler(df)
 
         params = {
             "impute_strategy": strategy,
             "column": column,
             "fill_value": fill_value,
-            "strategy_params": strategy_params
+            "strategy_params": strategy_params,
         }
 
         params.update(kwargs)
@@ -65,7 +99,12 @@ class ImputeFactory:
         else:
             atts = {key: value for key, value in params.items() if key in init_params}
             self._warn_dropped_kwargs(
-                strategy, operator_class, init_params, kwargs, fill_value, strategy_params
+                strategy,
+                operator_class,
+                init_params,
+                kwargs,
+                fill_value,
+                strategy_params,
             )
 
         operator = operator_class(**atts)
@@ -74,13 +113,13 @@ class ImputeFactory:
 
     @staticmethod
     def _warn_dropped_kwargs(
-            strategy: str,
-            operator_class: type,
-            init_params: set,
-            kwargs: Dict[str, Any],
-            fill_value: Optional[Any],
-            strategy_params: Optional[Dict[str, Any]],
-            ) -> None:
+        strategy: str,
+        operator_class: type,
+        init_params: set,
+        kwargs: Dict[str, Any],
+        fill_value: Optional[Any],
+        strategy_params: Optional[Dict[str, Any]],
+    ) -> None:
         """
         Warn about user-supplied arguments that the selected handler does not
         accept and were silently dropped (commonly typos, e.g. ``n_neighbours``

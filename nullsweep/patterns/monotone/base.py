@@ -7,36 +7,38 @@ from ...config import DataType
 class ADataFramePatternDetector(ABC):
     """
     Abstract class to detect patterns of missing data in a DataFrame.
-    
+
     Attributes:
         df (DataType): The DataFrame containing the data.
     """
 
     def __init__(self, df: DataType):
+        if df is None:
+            raise TypeError("'df' must not be None.")
         self.df = df
 
     def detect_pattern(self) -> Tuple[str, Dict[str, Any]]:
         """
         Detects the overall pattern of missing data in the DataFrame.
-        
+
         Returns:
             Tuple[str, Dict[str, Any]]: A tuple containing the detected pattern type and details.
         """
         univariate = self.detect_univariate()
-        if univariate:
+        if univariate is not None:
             return "univariate", {"column": univariate}
-        
+
         monotone, monotone_matrix = self.detect_monotone()
         if monotone:
             return "monotone", {"matrix": monotone_matrix}
 
         return "non-monotone", {}
-    
+
     @abstractmethod
     def detect_univariate(self) -> Union[str, None]:
         """
         Detects if there is a univariate pattern of missing data.
-        
+
         Returns:
             Union[str, None]: The column with univariate missing pattern or None if no such pattern is found.
         """
@@ -76,6 +78,8 @@ class ADataFramePatternDetector(ABC):
         chain alone.
         """
         mask = np.asarray(mask, dtype=bool)
+        if mask.ndim != 2:
+            raise ValueError(f"'mask' must be a 2-dimensional array, got {mask.ndim}d.")
         k = mask.shape[1]
 
         conflict = mask.T.astype(np.int64) @ (~mask).astype(np.int64)
@@ -87,9 +91,6 @@ class ADataFramePatternDetector(ABC):
 
         counts = mask.sum(axis=0)
         order = sorted(range(k), key=lambda i: (int(counts[i]), i))
-        monotone = all(
-            bool(implication[order[i], order[i + 1]])
-            for i in range(k - 1)
-        )
+        monotone = all(bool(implication[order[i], order[i + 1]]) for i in range(k - 1))
 
         return implication, monotone

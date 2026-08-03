@@ -1,17 +1,21 @@
 import functools
-from importlib import import_module
-
 import pandas as pd
+from importlib import import_module
+from typing import Any, Dict, Optional, Callable
 
 
-def _try_import(module_path: str):
+def _try_import(module_path: str) -> Optional[Any]:
+    """
+    Tries to import a module and returns it if successful, otherwise returns None.
+    """
     try:
         return import_module(module_path)
-    except ImportError:
+    except Exception:  # noqa: BLE001  – any error means the dep is unavailable
         return None
 
 
-def _optional_types():
+def _optional_types() -> Dict[str, Optional[Any]]:
+    """Returns a dictionary containing optional types for Polars DataFrame and Series."""
     pl = _try_import("polars")
 
     return {
@@ -21,16 +25,20 @@ def _optional_types():
     }
 
 
-def _is_instance(value, cls):
+def _is_instance(value: Any, cls) -> bool:
+    """Checks if a value is an instance of a class, handling None gracefully."""
     return cls is not None and isinstance(value, cls)
 
 
-def to_pandas(func):
+def to_pandas(func: Callable) -> Callable:
     """
     Convert optional Polars dataframes to pandas for pandas-based helpers.
 
     Polars is inspected lazily, so importing NullSweep does not require it.
     """
+    if not callable(func):
+        raise TypeError(f"to_pandas() requires a callable, got {type(func).__name__}.")
+
     @functools.wraps(func)
     def wrapper(*args, **kwargs):
         optional = _optional_types()
@@ -64,8 +72,11 @@ def to_pandas(func):
                 return pl.Series(result)
             if isinstance(result, (list, tuple)):
                 return type(result)(
-                    pl.DataFrame(r) if isinstance(r, pd.DataFrame) else
-                    pl.Series(r) if isinstance(r, pd.Series) else r
+                    pl.DataFrame(r)
+                    if isinstance(r, pd.DataFrame)
+                    else pl.Series(r)
+                    if isinstance(r, pd.Series)
+                    else r
                     for r in result
                 )
 
@@ -74,10 +85,15 @@ def to_pandas(func):
     return wrapper
 
 
-def series_to_pandas(func):
+def series_to_pandas(func: Callable) -> Callable:
     """
     Convert optional Polars series to pandas for pandas-based helpers.
     """
+    if not callable(func):
+        raise TypeError(
+            f"series_to_pandas() requires a callable, got {type(func).__name__}."
+        )
+
     @functools.wraps(func)
     def wrapper(*args, **kwargs):
         optional = _optional_types()
@@ -111,8 +127,11 @@ def series_to_pandas(func):
                 return pl.DataFrame(result)
             if isinstance(result, (list, tuple)):
                 return type(result)(
-                    pl.Series(r) if isinstance(r, pd.Series) else
-                    pl.DataFrame(r) if isinstance(r, pd.DataFrame) else r
+                    pl.Series(r)
+                    if isinstance(r, pd.Series)
+                    else pl.DataFrame(r)
+                    if isinstance(r, pd.DataFrame)
+                    else r
                     for r in result
                 )
 

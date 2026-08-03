@@ -1,15 +1,43 @@
-from ..config import DataType, dispatch_on_frame
-from ..utils.optional import import_optional_class
+from typing import Type
+from ..bases.handler import AHandler
+from ..config import DataType, get_engine
+from .pandas_engine.indicator import MissingIndicatorPandas
+from .polars_engine.indicator import MissingIndicatorPolars
 
 
 class MissingIndicatorFactory:
+    """
+    Factory class for creating MissingIndicator handlers based on the DataFrame engine.
+    """
 
-    _PANDAS = ("nullsweep.flag.pandas_engine.indicator", "MissingIndicatorPandas", "pandas")
-    _POLARS = ("nullsweep.flag.polars_engine.indicator", "MissingIndicatorPolars", "polars")
+    def __init__(self):
+        self.registry = {
+            "pandas": MissingIndicatorPandas,
+            "polars": MissingIndicatorPolars,
+        }
 
-    @staticmethod
-    def get_handler(df: DataType):
-        module_path, class_name, extra = dispatch_on_frame(
-            df, pandas=MissingIndicatorFactory._PANDAS, polars=MissingIndicatorFactory._POLARS
-        )
-        return import_optional_class(module_path, class_name, extra, "Missing indicator")
+    def get_handler(self, df: DataType) -> Type[AHandler]:
+        """
+        Get the appropriate handler class for generating missing value indicators based on the DataFrame engine.
+
+        Args:
+            df (DataType): The DataFrame for which to get the missing indicator handler.
+
+        Raises:
+            TypeError: If 'df' is None.
+            NotImplementedError: If no handler is registered for the DataFrame engine.
+
+        Returns:
+            Type[AHandler]: The handler class for generating missing value indicators based on the DataFrame engine.
+        """
+        if df is None:
+            raise TypeError("DataFrame must not be None.")
+        engine = get_engine(df)
+        handler = self.registry.get(engine)
+        if handler is None:
+            raise NotImplementedError(
+                f"Engine '{engine}' is recognised by get_engine but has no registered "
+                f"handler in {self.__class__.__name__}. "
+                f"Registered engines: {list(self.registry)}"
+            )
+        return handler

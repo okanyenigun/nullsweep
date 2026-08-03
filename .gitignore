@@ -62,3 +62,8 @@ settings.json
 blog.md
 PACKAGE_OVERVIEW.md
 .claude/settings.json
+
+.claude/
+docs/
+uv.lock
+.env

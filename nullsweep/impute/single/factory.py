@@ -1,15 +1,43 @@
-from ...config import DataType, dispatch_on_frame
-from ...utils.optional import import_optional_class
+from typing import Type
+from ...config import DataType, get_engine
+from ...bases.handler import AHandler
+from .pandas_engine.manager import SingleImputationPandas
+from .polars_engine.manager import SingleImputationPolars
 
 
 class SimpleImputeFactory:
+    """
+    Factory class to create handlers for single column imputation based on the DataFrame engine (pandas or polars).
+    """
 
-    _PANDAS = ("nullsweep.impute.single.pandas_engine.manager", "SingleImputationPandas", "pandas")
-    _POLARS = ("nullsweep.impute.single.polars_engine.manager", "SingleImputationPolars", "polars")
+    def __init__(self):
+        self.registry = {
+            "pandas": SingleImputationPandas,
+            "polars": SingleImputationPolars,
+        }
 
-    @staticmethod
-    def get_handler(df: DataType):
-        module_path, class_name, extra = dispatch_on_frame(
-            df, pandas=SimpleImputeFactory._PANDAS, polars=SimpleImputeFactory._POLARS
-        )
-        return import_optional_class(module_path, class_name, extra, "Single imputation")
+    def get_handler(self, df: DataType) -> Type[AHandler]:
+        """
+        Get the appropriate handler class for single column imputation based on the DataFrame engine.
+
+        Args:
+            df (DataType): The DataFrame for which to get the single column imputer handler.
+
+        Raises:
+            TypeError: If 'df' is None.
+            NotImplementedError: If no handler is registered for the DataFrame engine.
+
+        Returns:
+            Type[AHandler]: The handler class for single column imputation based on the DataFrame engine.
+        """
+        if df is None:
+            raise TypeError("DataFrame must not be None.")
+        engine = get_engine(df)
+        handler = self.registry.get(engine)
+        if handler is None:
+            raise NotImplementedError(
+                f"Engine '{engine}' is recognised by get_engine but has no registered "
+                f"handler in {self.__class__.__name__}. "
+                f"Registered engines: {list(self.registry)}"
+            )
+        return handler

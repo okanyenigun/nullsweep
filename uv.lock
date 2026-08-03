@@ -500,6 +500,18 @@ wheels = [
 ]
 
 [[package]]
+name = "id"
+version = "1.6.1"
+source = { registry = "https://pypi.org/simple" }
+dependencies = [
+    { name = "urllib3" },
+]
+sdist = { url = "https://files.pythonhosted.org/packages/6d/04/c2156091427636080787aac190019dc64096e56a23b7364d3c1764ee3a06/id-1.6.1.tar.gz", hash = "sha256:d0732d624fb46fd4e7bc4e5152f00214450953b9e772c182c1c22964def1a069", size = 18088 }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/42/77/de194443bf38daed9452139e960c632b0ef9f9a5dd9ce605fdf18ca9f1b1/id-1.6.1-py3-none-any.whl", hash = "sha256:f5ec41ed2629a508f5d0988eda142e190c9c6da971100612c4de9ad9f9b237ca", size = 14689 },
+]
+
+[[package]]
 name = "idna"
 version = "3.18"
 source = { registry = "https://pypi.org/simple" }
@@ -513,7 +525,7 @@ name = "importlib-metadata"
 version = "9.0.0"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
-    { name = "zipp" },
+    { name = "zipp", marker = "python_full_version < '3.12'" },
 ]
 sdist = { url = "https://files.pythonhosted.org/packages/a9/01/15bb152d77b21318514a96f43af312635eb2500c96b55398d020c93d86ea/importlib_metadata-9.0.0.tar.gz", hash = "sha256:a4f57ab599e6a2e3016d7595cfd72eb4661a5106e787a95bcc90c7105b831efc", size = 56405 }
 wheels = [
@@ -951,131 +963,48 @@ wheels = [
 
 [[package]]
 name = "nullsweep"
-version = "0.6.0"
+version = "1.0.0"
 source = { editable = "." }
 dependencies = [
+    { name = "matplotlib", version = "3.10.9", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version < '3.11'" },
+    { name = "matplotlib", version = "3.11.0", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version >= '3.11'" },
+    { name = "missingno" },
+    { name = "numpy" },
     { name = "pandas" },
+    { name = "polars" },
+    { name = "pyarrow" },
+    { name = "scikit-learn" },
+    { name = "scipy" },
+    { name = "seaborn" },
+    { name = "statsmodels" },
+    { name = "upsetplot" },
+    { name = "wordcloud" },
 ]
 
 [package.optional-dependencies]
-all = [
-    { name = "matplotlib", version = "3.10.9", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version < '3.11'" },
-    { name = "matplotlib", version = "3.11.0", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version >= '3.11'" },
-    { name = "missingno" },
-    { name = "numpy" },
-    { name = "polars" },
-    { name = "pyarrow" },
-    { name = "scikit-learn" },
-    { name = "scipy" },
-    { name = "seaborn" },
-    { name = "statsmodels" },
-    { name = "upsetplot" },
-    { name = "wordcloud" },
-]
 dev = [
     { name = "build" },
-    { name = "matplotlib", version = "3.10.9", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version < '3.11'" },
-    { name = "matplotlib", version = "3.11.0", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version >= '3.11'" },
-    { name = "missingno" },
-    { name = "numpy" },
-    { name = "polars" },
-    { name = "pyarrow" },
     { name = "pytest" },
-    { name = "scikit-learn" },
-    { name = "scipy" },
-    { name = "seaborn" },
-    { name = "statsmodels" },
     { name = "twine" },
-    { name = "upsetplot" },
-    { name = "wordcloud" },
-]
-ml = [
-    { name = "scikit-learn" },
-]
-polars = [
-    { name = "polars" },
-    { name = "pyarrow" },
-]
-stats = [
-    { name = "numpy" },
-    { name = "scipy" },
-    { name = "statsmodels" },
-]
-test = [
-    { name = "matplotlib", version = "3.10.9", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version < '3.11'" },
-    { name = "matplotlib", version = "3.11.0", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version >= '3.11'" },
-    { name = "missingno" },
-    { name = "numpy" },
-    { name = "polars" },
-    { name = "pyarrow" },
-    { name = "pytest" },
-    { name = "scikit-learn" },
-    { name = "scipy" },
-    { name = "seaborn" },
-    { name = "statsmodels" },
-    { name = "upsetplot" },
-    { name = "wordcloud" },
-]
-viz = [
-    { name = "matplotlib", version = "3.10.9", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version < '3.11'" },
-    { name = "matplotlib", version = "3.11.0", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version >= '3.11'" },
-    { name = "missingno" },
-    { name = "seaborn" },
-    { name = "upsetplot" },
-    { name = "wordcloud" },
 ]
 
 [package.metadata]
 requires-dist = [
     { name = "build", marker = "extra == 'dev'", specifier = "==1.2.2.post1" },
-    { name = "matplotlib", marker = "extra == 'all'" },
-    { name = "matplotlib", marker = "extra == 'dev'" },
-    { name = "matplotlib", marker = "extra == 'test'" },
-    { name = "matplotlib", marker = "extra == 'viz'" },
-    { name = "missingno", marker = "extra == 'all'", specifier = "==0.5.2" },
-    { name = "missingno", marker = "extra == 'dev'", specifier = "==0.5.2" },
-    { name = "missingno", marker = "extra == 'test'", specifier = "==0.5.2" },
-    { name = "missingno", marker = "extra == 'viz'", specifier = "==0.5.2" },
-    { name = "numpy", marker = "extra == 'all'", specifier = "<2" },
-    { name = "numpy", marker = "extra == 'dev'", specifier = "<2" },
-    { name = "numpy", marker = "extra == 'stats'", specifier = "<2" },
-    { name = "numpy", marker = "extra == 'test'", specifier = "<2" },
-    { name = "pandas", specifier = "==2.2.2" },
-    { name = "polars", marker = "extra == 'all'", specifier = "==1.23.0" },
-    { name = "polars", marker = "extra == 'dev'", specifier = "==1.23.0" },
-    { name = "polars", marker = "extra == 'polars'", specifier = "==1.23.0" },
-    { name = "polars", marker = "extra == 'test'", specifier = "==1.23.0" },
-    { name = "pyarrow", marker = "extra == 'all'", specifier = "==19.0.1" },
-    { name = "pyarrow", marker = "extra == 'dev'", specifier = "==19.0.1" },
-    { name = "pyarrow", marker = "extra == 'polars'", specifier = "==19.0.1" },
-    { name = "pyarrow", marker = "extra == 'test'", specifier = "==19.0.1" },
+    { name = "matplotlib", specifier = ">=3.6" },
+    { name = "missingno", specifier = ">=0.5" },
+    { name = "numpy", specifier = ">=1.23" },
+    { name = "pandas", specifier = ">=2.0,<3" },
+    { name = "polars", specifier = ">=1.0,<2" },
+    { name = "pyarrow", specifier = ">=14" },
     { name = "pytest", marker = "extra == 'dev'", specifier = "==8.2.2" },
-    { name = "pytest", marker = "extra == 'test'", specifier = "==8.2.2" },
-    { name = "scikit-learn", marker = "extra == 'all'", specifier = "==1.6.1" },
-    { name = "scikit-learn", marker = "extra == 'dev'", specifier = "==1.6.1" },
-    { name = "scikit-learn", marker = "extra == 'ml'", specifier = "==1.6.1" },
-    { name = "scikit-learn", marker = "extra == 'test'", specifier = "==1.6.1" },
-    { name = "scipy", marker = "extra == 'all'", specifier = "<1.17" },
-    { name = "scipy", marker = "extra == 'dev'", specifier = "<1.17" },
-    { name = "scipy", marker = "extra == 'stats'", specifier = "<1.17" },
-    { name = "scipy", marker = "extra == 'test'", specifier = "<1.17" },
-    { name = "seaborn", marker = "extra == 'all'", specifier = "==0.13.2" },
-    { name = "seaborn", marker = "extra == 'dev'", specifier = "==0.13.2" },
-    { name = "seaborn", marker = "extra == 'test'", specifier = "==0.13.2" },
-    { name = "seaborn", marker = "extra == 'viz'", specifier = "==0.13.2" },
-    { name = "statsmodels", marker = "extra == 'all'", specifier = "==0.14.2" },
-    { name = "statsmodels", marker = "extra == 'dev'", specifier = "==0.14.2" },
-    { name = "statsmodels", marker = "extra == 'stats'", specifier = "==0.14.2" },
-    { name = "statsmodels", marker = "extra == 'test'", specifier = "==0.14.2" },
-    { name = "twine", marker = "extra == 'dev'", specifier = "==5.1.1" },
-    { name = "upsetplot", marker = "extra == 'all'", specifier = "==0.9.0" },
-    { name = "upsetplot", marker = "extra == 'dev'", specifier = "==0.9.0" },
-    { name = "upsetplot", marker = "extra == 'test'", specifier = "==0.9.0" },
-    { name = "upsetplot", marker = "extra == 'viz'", specifier = "==0.9.0" },
-    { name = "wordcloud", marker = "extra == 'all'", specifier = "==1.9.4" },
-    { name = "wordcloud", marker = "extra == 'dev'", specifier = "==1.9.4" },
-    { name = "wordcloud", marker = "extra == 'test'", specifier = "==1.9.4" },
-    { name = "wordcloud", marker = "extra == 'viz'", specifier = "==1.9.4" },
+    { name = "scikit-learn", specifier = ">=1.3" },
+    { name = "scipy", specifier = ">=1.10" },
+    { name = "seaborn", specifier = ">=0.12" },
+    { name = "statsmodels", specifier = ">=0.14" },
+    { name = "twine", marker = "extra == 'dev'", specifier = "==6.2.0" },
+    { name = "upsetplot", specifier = ">=0.8" },
+    { name = "wordcloud", specifier = ">=1.9" },
 ]
 
 [[package]]
@@ -1262,15 +1191,6 @@ wheels = [
     { url = "https://files.pythonhosted.org/packages/c3/28/ec0fc38107fc32536908034e990c47914c57cd7c5a3ece4d8d8f7ffd7e27/pillow-12.2.0-pp311-pypy311_pp73-manylinux_2_27_aarch64.manylinux_2_28_aarch64.whl", hash = "sha256:4a6c9fa44005fa37a91ebfc95d081e8079757d2e904b27103f4f5fa6f0bf78c0", size = 5355404 },
     { url = "https://files.pythonhosted.org/packages/5e/8b/51b0eddcfa2180d60e41f06bd6d0a62202b20b59c68f5a132e615b75aecf/pillow-12.2.0-pp311-pypy311_pp73-manylinux_2_27_x86_64.manylinux_2_28_x86_64.whl", hash = "sha256:25373b66e0dd5905ed63fa3cae13c82fbddf3079f2c8bf15c6fb6a35586324c1", size = 6002215 },
     { url = "https://files.pythonhosted.org/packages/bc/60/5382c03e1970de634027cee8e1b7d39776b778b81812aaf45b694dfe9e28/pillow-12.2.0-pp311-pypy311_pp73-win_amd64.whl", hash = "sha256:bfa9c230d2fe991bed5318a5f119bd6780cda2915cca595393649fc118ab895e", size = 7080946 },
-]
-
-[[package]]
-name = "pkginfo"
-version = "1.10.0"
-source = { registry = "https://pypi.org/simple" }
-sdist = { url = "https://files.pythonhosted.org/packages/2f/72/347ec5be4adc85c182ed2823d8d1c7b51e13b9a6b0c1aae59582eca652df/pkginfo-1.10.0.tar.gz", hash = "sha256:5df73835398d10db79f8eecd5cd86b1f6d29317589ea70796994d49399af6297", size = 378457 }
-wheels = [
-    { url = "https://files.pythonhosted.org/packages/56/09/054aea9b7534a15ad38a363a2bd974c20646ab1582a387a95b8df1bfea1c/pkginfo-1.10.0-py3-none-any.whl", hash = "sha256:889a6da2ed7ffc58ab5b900d888ddce90bce912f2d2de1dc1c26f4cb9fe65097", size = 30392 },
 ]
 
 [[package]]
@@ -1713,12 +1633,12 @@ wheels = [
 
 [[package]]
 name = "twine"
-version = "5.1.1"
+version = "6.2.0"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
-    { name = "importlib-metadata" },
-    { name = "keyring" },
-    { name = "pkginfo" },
+    { name = "id" },
+    { name = "keyring", marker = "platform_machine != 'ppc64le' and platform_machine != 's390x'" },
+    { name = "packaging" },
     { name = "readme-renderer" },
     { name = "requests" },
     { name = "requests-toolbelt" },
@@ -1726,9 +1646,9 @@ dependencies = [
     { name = "rich" },
     { name = "urllib3" },
 ]
-sdist = { url = "https://files.pythonhosted.org/packages/77/68/bd982e5e949ef8334e6f7dcf76ae40922a8750aa2e347291ae1477a4782b/twine-5.1.1.tar.gz", hash = "sha256:9aa0825139c02b3434d913545c7b847a21c835e11597f5255842d457da2322db", size = 225531 }
+sdist = { url = "https://files.pythonhosted.org/packages/e0/a8/949edebe3a82774c1ec34f637f5dd82d1cf22c25e963b7d63771083bbee5/twine-6.2.0.tar.gz", hash = "sha256:e5ed0d2fd70c9959770dce51c8f39c8945c574e18173a7b81802dab51b4b75cf", size = 172262 }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/5d/ec/00f9d5fd040ae29867355e559a94e9a8429225a0284a3f5f091a3878bfc0/twine-5.1.1-py3-none-any.whl", hash = "sha256:215dbe7b4b94c2c50a7315c0275d2258399280fbb7d04182c7e55e24b5f93997", size = 38650 },
+    { url = "https://files.pythonhosted.org/packages/3a/7a/882d99539b19b1490cac5d77c67338d126e4122c8276bf640e411650c830/twine-6.2.0-py3-none-any.whl", hash = "sha256:418ebf08ccda9a8caaebe414433b0ba5e25eb5e4a927667122fbe8f829f985d8", size = 42727 },
 ]
 
 [[package]]

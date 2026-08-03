@@ -31,10 +31,24 @@ class FeaturePatternManager:
             Tuple[str, Dict[str, Any]]: A tuple containing the detected pattern
                 ("MAR_evidence" or "undetermined") and the detailed result.
         """
+        if df is None:
+            raise TypeError("'df' must not be None.")
+        if feature is None:
+            raise TypeError("'feature' must not be None.")
+        if not isinstance(feature, str):
+            raise TypeError(
+                f"'feature' must be a string, got {type(feature).__name__}."
+            )
+        if not feature.strip():
+            raise ValueError("'feature' must not be an empty string.")
         engine = get_engine(df)
+        if feature not in df.columns:
+            raise ValueError(f"Feature '{feature}' not found in DataFrame columns.")
         service_instance = self.registry.get(engine)
         if service_instance is None:
-            raise TypeError(f"Unsupported engine: {engine}")
+            raise NotImplementedError(
+                f"No MAR detector registered for engine '{engine}'."
+            )
 
         service = service_instance(df, feature, **kwargs)
 

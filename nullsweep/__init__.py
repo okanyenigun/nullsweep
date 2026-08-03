@@ -1,7 +1,12 @@
 import warnings
+
 warnings.filterwarnings("ignore", category=FutureWarning)
-warnings.filterwarnings("ignore", category=RuntimeWarning, message="overflow encountered in exp")
-warnings.filterwarnings("ignore", category=RuntimeWarning, message="divide by zero encountered in log")
+warnings.filterwarnings(
+    "ignore", category=RuntimeWarning, message="overflow encountered in exp"
+)
+warnings.filterwarnings(
+    "ignore", category=RuntimeWarning, message="divide by zero encountered in log"
+)
 
 try:
     from statsmodels.tools.sm_exceptions import ConvergenceWarning
@@ -21,4 +26,4 @@ if PerfectSeparationWarning is not None:
 
 from .api import *
 
-__version__ = '0.6.0'
+__version__ = "1.0.0"

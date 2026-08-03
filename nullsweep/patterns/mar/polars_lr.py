@@ -1,5 +1,5 @@
+import polars as pl
 from .pandas_lr import MarLRPandas
-from ...utils.optional import import_optional_module
 
 
 class MarLRPolars(MarLRPandas):
@@ -13,5 +13,6 @@ class MarLRPolars(MarLRPandas):
     """
 
     def __init__(self, df, feature: str, **kwargs):
-        import_optional_module("polars", "polars", "Polars support")
+        if not isinstance(df, pl.DataFrame):
+            raise TypeError(f"Expected a Polars DataFrame, got {type(df).__name__}.")
         super().__init__(df.to_pandas(), feature, **kwargs)

@@ -12,13 +12,29 @@ class SingleImputationPandas:
     """
     A wrapper for single imputations using dynamic strategy selection.
     """
-    def __init__(self, 
-                 impute_strategy: str, 
-                 column: Optional[Union[Iterable, str]] = None,
-                 strategy_decider: Any=SingleImputationStrategyDecider,
-                 fill_value: Optional[Any]=None,
-                 strategy_params: Optional[Dict[str, Any]]=None
-                 ):
+
+    _VALID_STRATEGIES = frozenset(
+        {
+            "auto",
+            "mean",
+            "median",
+            "most_frequent",
+            "constant",
+            "interpolate",
+            "backfill",
+            "forwardfill",
+            "least_frequent",
+        }
+    )
+
+    def __init__(
+        self,
+        impute_strategy: str,
+        column: Optional[Union[Iterable, str]] = None,
+        strategy_decider: Any = SingleImputationStrategyDecider,
+        fill_value: Optional[Any] = None,
+        strategy_params: Optional[Dict[str, Any]] = None,
+    ):
         """
         Args:
             impute_strategy (str): The imputation strategy to use. Must be one of: "auto", "mean", "median", "most_frequent", "constant", "interpolate", "backfill", "forwardfill".
@@ -29,19 +45,26 @@ class SingleImputationPandas:
         """
         if not isinstance(impute_strategy, str):
             raise TypeError("`impute_strategy` must be a string.")
-        
+        if impute_strategy not in self._VALID_STRATEGIES:
+            raise ValueError(
+                f"`impute_strategy` must be one of {sorted(self._VALID_STRATEGIES)}, "
+                f"got '{impute_strategy}'."
+            )
+        if strategy_params is not None and not isinstance(strategy_params, dict):
+            raise TypeError("`strategy_params` must be a dict or None.")
+        if not callable(strategy_decider):
+            raise TypeError("`strategy_decider` must be callable.")
+
         self.column = column
         self.target_columns = None
         self.impute_strategy = impute_strategy
         self.fill_value = fill_value
         self.strategy_params = dict(strategy_params or {})
         allow_ordered_interpolation = self.strategy_params.pop(
-            "allow_ordered_interpolation",
-            False
+            "allow_ordered_interpolation", False
         )
         detect_numeric_categorical = self.strategy_params.pop(
-            "detect_numeric_categorical",
-            True
+            "detect_numeric_categorical", True
         )
         self.imputers = {}
         self._decider = strategy_decider(
@@ -65,14 +88,28 @@ class SingleImputationPandas:
                 "backfill": DirectionFillImputer,
                 "forwardfill": DirectionFillImputer,
             },
-            "date":{
+            "date": {
                 "interpolate": LinearInterpolationImputerPandas,
                 "backfill": DirectionFillImputer,
                 "forwardfill": DirectionFillImputer,
-            }
+            },
         }
 
     def fit(self, df: pd.DataFrame) -> "SingleImputationPandas":
+        """
+        Fit the SingleImputationPandas instance to the DataFrame.
+
+        Args:
+            df (pd.DataFrame): The DataFrame to fit the SingleImputationPandas instance to.
+
+        Raises:
+            TypeError: If 'df' is not a pandas DataFrame.
+
+        Returns:
+            SingleImputationPandas: The fitted SingleImputationPandas instance.
+        """
+        if not isinstance(df, pd.DataFrame):
+            raise TypeError(f"Expected a pandas DataFrame, got {type(df).__name__}.")
         self.target_columns = self._determine_columns(df)
         for col in self.target_columns:
             # Determine strategy if "auto"
@@ -88,18 +125,44 @@ class SingleImputationPandas:
             self.imputers[col].fit(df)
 
         return self
-    
+
     def transform(self, df: pd.DataFrame) -> pd.DataFrame:
+        """
+        Transform the DataFrame by applying the fitted imputers to the specified columns.
+
+        Args:
+            df (pd.DataFrame): The DataFrame to transform.
+
+        Raises:
+            TypeError: If 'df' is not a pandas DataFrame.
+            RuntimeError: If the imputer has not been fitted yet.
+
+        Returns:
+            pd.DataFrame: The transformed DataFrame with missing values imputed.
+        """
+        if not isinstance(df, pd.DataFrame):
+            raise TypeError(f"Expected a pandas DataFrame, got {type(df).__name__}.")
         if not self.imputers:
-            raise RuntimeError("This SingleImputationWrapper instance is not fitted yet. "
-                               "Call 'fit' before calling 'transform'.")
+            raise RuntimeError(
+                "This SingleImputationWrapper instance is not fitted yet. "
+                "Call 'fit' before calling 'transform'."
+            )
 
         for col in self.target_columns:
             df = self.imputers[col].transform(df)
 
         return df
-    
+
     def fit_transform(self, df: pd.DataFrame) -> pd.DataFrame:
+        """
+        Fit the SingleImputationPandas instance to the DataFrame and then transform it.
+
+        Args:
+            df (pd.DataFrame): The DataFrame to fit and transform.
+
+        Returns:
+            pd.DataFrame: The transformed DataFrame with missing values imputed.
+        """
         self.fit(df)
         return self.transform(df)
 
@@ -116,14 +179,19 @@ class SingleImputationPandas:
                 raise ValueError(f"Column '{self.column}' not found in the DataFrame.")
             return [self.column]
         elif isinstance(self.column, Iterable):
-            # List of columns
-            missing_columns = [col for col in self.column if col in df.columns and df[col].isnull().any()]
+            # List of columns — raise on unknown columns, then filter to those with missing values
+            unknown = [col for col in self.column if col not in df.columns]
+            if unknown:
+                raise ValueError(f"Columns not found in the DataFrame: {unknown}")
+            missing_columns = [col for col in self.column if df[col].isnull().any()]
             if not missing_columns:
                 raise ValueError("None of the specified columns have missing values.")
             return missing_columns
         else:
-            raise ValueError("Invalid column type. Must be None, a string, or an iterable of column names.")
-    
+            raise ValueError(
+                "Invalid column type. Must be None, a string, or an iterable of column names."
+            )
+
     def _fix_strategy_params(self, column: str, strategy: str):
         """
         Prepare strategy-specific parameters for the given column and strategy.
@@ -137,7 +205,7 @@ class SingleImputationPandas:
             self.strategy_params["fill_value"] = self.fill_value
 
         return
-    
+
     def _set_imputer(self, df: pd.DataFrame, column: str):
         """
         Set the appropriate imputer for the given column.
@@ -148,8 +216,10 @@ class SingleImputationPandas:
 
         imputer = self._imputers.get(feature_type, {}).get(strategy)
         if imputer is None:
-            raise ValueError(f"Invalid imputation strategy '{strategy}'. For {feature_type} type of features, "
-                             f"the strategy must be one of: {list(self._imputers[feature_type].keys())}")
+            raise ValueError(
+                f"Invalid imputation strategy '{strategy}'. For {feature_type} type of features, "
+                f"the strategy must be one of: {list(self._imputers[feature_type].keys())}"
+            )
 
         # Initialize the imputer for this column
         self.imputers[column] = imputer(**self.strategy_params)
